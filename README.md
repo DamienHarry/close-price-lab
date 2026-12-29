@@ -23,3 +23,11 @@ If you find an edge case, open an issue with a small, non-sensitive input, the e
 ## License
 
 [MIT](./LICENSE).
+
+## Trace a drawdown
+
+The report marks the peak immediately preceding the worst decline, its trough, and the first later close at or above that peak. A new tie at the running high resets the peak date. Tied worst declines retain the earliest trough. Duration counts gaps between observations, without filling missing days. A rising or flat sample has no episode. If the sample ends before recovery, the recovery date and duration are null.
+
+The rose band shows the decline. The green band starts at the trough and ends at recovery or the end of the sample. **绿色区域表示谷底后的观察区间，是否已收复前高请查看日期。** Use decimal prices and unambiguous headings. An adjusted close takes precedence over an unadjusted one.
+
+Run `node --test test.cjs` on Node 18+. Generated examples check each episode against a separate search over all date pairs.

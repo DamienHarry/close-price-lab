@@ -84,8 +84,12 @@ function readTable(source, delimiter = ",") {
   return rows;
 }
 function priceSeries(source) {
+  if (source.length>5000000) throw Error("Use at most 5 million CSV characters.");
   const [head,...data] = readTable(source.trim());
   const names = head.map(x => x.trim().toLowerCase().replace(/[\s_]/g,""));
+  const relevant=names.filter(x=>["adjclose","adjustedclose","date","close"].includes(x))
+    .map(x=>x==="adjustedclose"?"adjclose":x);
+  if (new Set(relevant).size!==relevant.length) throw Error("Ambiguous date or close columns.");
   const di=names.indexOf("date");
   const pi=names.includes("adjclose") ? names.indexOf("adjclose") :
     names.includes("adjustedclose") ? names.indexOf("adjustedclose") : names.indexOf("close");
@@ -93,6 +97,7 @@ function priceSeries(source) {
   const rows=data.map((r,i)=>{
     const date=r[di].trim(), d=new Date(date+"T12:00:00Z"), price=Number(r[pi]);
     if(!/^\d{4}-\d\d-\d\d$/.test(date) || !Number.isFinite(+d) || d.toISOString().slice(0,10)!==date ||
+       !/^[+]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(r[pi].trim()) ||
        !Number.isFinite(price) || price<=0) throw Error("Invalid date or price at row "+(i+2)+".");
     return {date,price};
   }).sort((a,b)=>a.date.localeCompare(b.date));
@@ -105,16 +110,31 @@ function quantile(sorted,p) {
 }
 function analyze(rows,h) {
   if(!Number.isInteger(h) || h<1 || h>252 || rows.length<=h) throw Error("Use a horizon of 1–252 with more rows than the horizon.");
-  let peak=rows[0].price, worst=0;
+  let peak=0, worst=0, high=0, low=0;
+  function change(end,start) {
+    const value=end/start-1;
+    if (!Number.isFinite(value*100)) throw Error("Price range is too wide for reliable percentages.");
+    return value;
+  }
   const returns=[], averages=[];
   for(let i=0;i<rows.length;i++) {
-    const p=rows[i].price; peak=Math.max(peak,p); worst=Math.min(worst,p/peak-1);
-    if(i>=h) returns.push(p/rows[i-h].price-1);
-    averages.push(i<19 ? null : rows.slice(i-19,i+1).reduce((s,r)=>s+r.price,0)/20);
+    const p=rows[i].price;
+    if(p>=rows[peak].price) peak=i;
+    const drawdown=change(p,rows[peak].price);
+    if(drawdown<worst) {worst=drawdown;high=peak;low=i;}
+    if(i>=h) returns.push(change(p,rows[i-h].price));
+    averages.push(i<19 ? null : rows.slice(i-19,i+1).reduce((s,r,n)=>s+(r.price-s)/(n+1),0));
   }
   returns.sort((a,b)=>a-b);
+  const recovery=worst===0 ? -1 : rows.findIndex((r,i)=>i>low && r.price>=rows[high].price);
+  const episode=worst===0 ? null : {
+    peak:rows[high].date,trough:rows[low].date,declineSessions:low-high,
+    recovered:recovery<0?null:rows[recovery].date,
+    recoverySessions:recovery<0?null:recovery-low,
+    observedSessionsSincePeak:(recovery<0?rows.length-1:recovery)-high
+  };
   return {first:rows[0].date,last:rows.at(-1).date,rows:rows.length,horizon:h,windows:returns.length,
-    totalReturn:rows.at(-1).price/rows[0].price-1,maxDrawdown:worst,p10:quantile(returns,.1),
+    episode,totalReturn:change(rows.at(-1).price,rows[0].price),maxDrawdown:worst,p10:quantile(returns,.1),
     median:quantile(returns,.5),p90:quantile(returns,.9),positiveShare:returns.filter(x=>x>0).length/returns.length,averages};
 }
 let report=null, series=[];
@@ -126,8 +146,14 @@ function chart() {
   const prices=series.map(x=>x.price), min=prices.reduce((a,b)=>Math.min(a,b),Infinity), max=prices.reduce((a,b)=>Math.max(a,b),-Infinity);
   const left=62, right=width-12, top=18, bottom=178;
   const y=v=>max===min?(top+bottom)/2:bottom-(v-min)/(max-min)*(bottom-top);
+  if(report.episode) {
+    const x=date=>left+(right-left)*series.findIndex(r=>r.date===date)/(series.length-1);
+    const start=x(report.episode.peak), trough=x(report.episode.trough);
+    ctx.fillStyle="#fae3dd"; ctx.fillRect(start,top,trough-start,bottom-top);
+    ctx.fillStyle="#deefe7"; ctx.fillRect(trough,top,(report.episode.recovered?x(report.episode.recovered):right)-trough,bottom-top);
+  }
   ctx.font="12px system-ui"; ctx.fillStyle="#415043";
-  for(const v of max===min?[max]:[min,(max+min)/2,max]) {
+  for(const v of max===min?[max]:[min,min+(max-min)/2,max]) {
     const yy=y(v); ctx.fillText(v.toFixed(2),0,yy+4); ctx.strokeStyle="#d7ddd5";
     ctx.beginPath(); ctx.moveTo(left,yy); ctx.lineTo(right,yy); ctx.stroke();
   }
@@ -146,7 +172,15 @@ function run() {
     for(const [name,key] of [["Period return","totalReturn"],["Maximum drawdown","maxDrawdown"],["10th percentile","p10"],["Median holding return","median"],["90th percentile","p90"],["Positive windows","positiveShare"]]) {
       const row=$("stats").insertRow(); row.insertCell().textContent=name; row.insertCell().textContent=(report[key]*100).toFixed(2)+"%";
     }
-    $("note").textContent=report.windows+" overlapping historical windows of "+report.horizon+" rows. Percentiles describe this sample and do not estimate a future probability.";
+    const ep=report.episode;
+    if(ep) {
+      const details=[["Peak → trough · 峰谷",ep.peak+" → "+ep.trough+" ("+ep.declineSessions+" sessions)"],
+        ["Back to peak · 收复前高",ep.recovered?ep.recovered+" (+"+ep.recoverySessions+" sessions from trough)":"Not observed · 样本内未收复"]];
+      for(const [name,value] of details) {
+        const row=$("stats").insertRow();row.insertCell().textContent=name;row.insertCell().textContent=value;
+      }
+    }
+    $("note").textContent=(ep?"Rose marks the decline. Green follows the trough up to recovery or the last observation. ":"No drawdown in this sample. ")+report.windows+" overlapping historical windows of "+report.horizon+" rows. Percentiles describe this sample and do not estimate a future probability.";
     $("save").disabled=false; statusMessage(report.rows+" price observations · "+report.first+" to "+report.last);
   } catch(e) { statusMessage(e.message,true); }
 }
@@ -155,7 +189,7 @@ function sample() {
   while(lines.length<=42) { if(d.getUTCDay()%6!==0) { const i=lines.length; lines.push(d.toISOString().slice(0,10)+","+(100+i*.28+Math.sin(i*.33)*4+Math.cos(i*.7)*.8).toFixed(2)); } d.setUTCDate(d.getUTCDate()+1); }
   $("source").value=lines.join("\n"); $("horizon").value="5"; run();
 }
-$("file").onchange=async e=>{const f=e.target.files[0]; if(f)try{$("source").value=await f.text();run();}catch(err){invalidate();statusMessage(err.message,true);}};
+$("file").onchange=async e=>{const f=e.target.files[0]; e.target.value=""; if(f)try{if (f.size>5000000) throw Error("Choose a CSV under 5 MB.");$("source").value=new TextDecoder("utf-8",{fatal:true}).decode(await f.arrayBuffer());run();}catch(err){invalidate();statusMessage(err.message,true);}};
 $("source").oninput=$("horizon").oninput=invalidate; $("analyze").onclick=run; $("sample").onclick=sample;
 $("save").onclick=()=>downloadText("price-report.json",JSON.stringify(report,null,2),"application/json");
 window.addEventListener("resize",chart); sample();
