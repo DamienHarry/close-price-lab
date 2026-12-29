@@ -9,7 +9,7 @@ permissions:
 
 jobs:
   test:
-    name: Check drawdown intervals and recovery dates
+    name: Check drawdown bounds, recovered closes and path certificates
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -20,4 +20,12 @@ jobs:
         with:
           node-version: 22
           package-manager-cache: false
-      - run: node --test test.cjs
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.12'
+      - run: node --test bounds.test.cjs test.cjs
+      - run: python -B -m unittest test_verify_bounds.py
+      - run: node build.cjs --check
+      - run: node bounds.cjs examples/missing-early-close.csv --plan examples/plan.json --cap 35.89 --counts --check
+      - run: node bounds.cjs examples/three-missing.csv --dates examples/five-dates.csv --cap 5 --target 6 --inspect 2026-01-07
+      - run: python -B verify_bounds.py examples/proof.json --prices examples/missing-early-close.csv --plan examples/plan.json

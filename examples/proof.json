@@ -1,0 +1,101 @@
+{
+  "schema": "close-price-lab/scenarios-v1",
+  "summary": {
+    "schema": "close-price-lab/bounds-v1",
+    "expected": 7,
+    "measured": 6,
+    "missing": 1,
+    "gaps": 1,
+    "longest": 1,
+    "unexpected": 0,
+    "outside": 0,
+    "folds": {
+      "window": 2,
+      "planned": 5,
+      "eligible": 2,
+      "targetOnly": 1,
+      "historyOnly": 2,
+      "both": 0
+    },
+    "capBps": 3600,
+    "targetBps": 2500,
+    "status": "possible",
+    "observedLoss": "0/1",
+    "minimumLoss": "0/1",
+    "maximumLoss": "443/1768",
+    "unattainedSupremum": null,
+    "firstFeasibleBps": 200,
+    "firstTargetBps": 3590
+  },
+  "observedEpisode": null,
+  "maxEpisode": {
+    "peak": "2026-12-23",
+    "trough": "2026-12-24"
+  },
+  "inconsistency": null,
+  "priceUnits": "rational",
+  "syntheticFields": [
+    "low",
+    "high",
+    "minimumPath",
+    "maximumPath"
+  ],
+  "rows": [
+    {
+      "date": "2026-12-21",
+      "observed": "100/1",
+      "low": "100/1",
+      "high": "100/1",
+      "minimumPath": "100/1",
+      "maximumPath": "100/1"
+    },
+    {
+      "date": "2026-12-22",
+      "observed": "102/1",
+      "low": "102/1",
+      "high": "102/1",
+      "minimumPath": "102/1",
+      "maximumPath": "102/1"
+    },
+    {
+      "date": "2026-12-23",
+      "observed": "104/1",
+      "low": "104/1",
+      "high": "104/1",
+      "minimumPath": "104/1",
+      "maximumPath": "104/1"
+    },
+    {
+      "date": "2026-12-24",
+      "observed": null,
+      "low": "1325/17",
+      "high": "3536/25",
+      "minimumPath": "104/1",
+      "maximumPath": "1325/17"
+    },
+    {
+      "date": "2026-12-28",
+      "observed": "106/1",
+      "low": "106/1",
+      "high": "106/1",
+      "minimumPath": "106/1",
+      "maximumPath": "106/1"
+    },
+    {
+      "date": "2026-12-29",
+      "observed": "108/1",
+      "low": "108/1",
+      "high": "108/1",
+      "minimumPath": "108/1",
+      "maximumPath": "108/1"
+    },
+    {
+      "date": "2026-12-30",
+      "observed": "110/1",
+      "low": "110/1",
+      "high": "110/1",
+      "minimumPath": "110/1",
+      "maximumPath": "110/1"
+    }
+  ]
+}

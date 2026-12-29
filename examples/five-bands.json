@@ -1,0 +1,43 @@
+{
+  "schema": "close-price-lab/inspection-v1",
+  "date": "2026-01-07",
+  "capBps": 500,
+  "targetBps": 600,
+  "parts": [
+    {
+      "from": "40000/441",
+      "to": "94/1",
+      "includeFrom": true,
+      "includeTo": true,
+      "status": "observed"
+    },
+    {
+      "from": "94/1",
+      "to": "95000/987",
+      "includeFrom": false,
+      "includeTo": false,
+      "status": "ruled-out"
+    },
+    {
+      "from": "95000/987",
+      "to": "1974/19",
+      "includeFrom": true,
+      "includeTo": true,
+      "status": "possible"
+    },
+    {
+      "from": "1974/19",
+      "to": "5000/47",
+      "includeFrom": false,
+      "includeTo": false,
+      "status": "ruled-out"
+    },
+    {
+      "from": "5000/47",
+      "to": "441/4",
+      "includeFrom": true,
+      "includeTo": true,
+      "status": "observed"
+    }
+  ]
+}

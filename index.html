@@ -1,200 +1,3553 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="color-scheme" content="light">
-  <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
-  <title>Close Price Lab</title>
-  <style>
-    :root { --ink:#19292d; --muted:#506064; --line:#c7d1cd; --paper:#fafbf7; --accent:#385e30; }
-    * { box-sizing:border-box; }
-    body { margin:0; color:var(--ink); background:var(--paper); font:16px/1.55 "Inter",system-ui,sans-serif; }
-    main { width:min(100% - 2rem,920px); margin:2.7rem auto 5rem; }
-    header { border-top:5px solid var(--accent); border-bottom:1px solid var(--line); padding:1.8rem 0 1.6rem; margin-bottom:1.5rem; }
-    h1 { font-family:Georgia,"Times New Roman",serif; font-weight:500; font-size:clamp(2.5rem,7vw,4.6rem); line-height:1.04; letter-spacing:-.045em; margin:.2rem 0 .65rem; }
-    h2 { font-size:1.18rem; margin:.3rem 0 .8rem; }
-    p { margin:.45rem 0; }
-    header p,small,.hint { color:var(--muted); }
-    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr)); gap:1rem; }
-    section { border:1px solid var(--line); border-radius:.55rem; background:white; padding:clamp(.9rem,3vw,1.5rem); margin:1rem 0; }
-    label { display:block; font-weight:600; margin:.55rem 0; }
-    input,select,textarea { display:block; width:100%; border:1px solid #909d9a; border-radius:.3rem; background:white; color:var(--ink); font:inherit; padding:.55rem .65rem; margin-top:.25rem; }
-    textarea,pre,code { font: .93rem/1.5 ui-monospace,SFMono-Regular,Consolas,monospace; }
-    textarea { min-height:9rem; resize:vertical; }
-    pre { margin:0; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; }
-    :focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
-    .actions { display:flex; align-items:center; flex-wrap:wrap; gap:.5rem; margin:.9rem 0 .3rem; }
-    button { background:white; color:var(--ink); border:1px solid #899793; border-radius:.35rem; padding:.55rem .9rem; font:600 .94rem/1.3 inherit; font-family:inherit; font-weight:600; cursor:pointer; }
-    button.primary { background:var(--accent); color:white; border-color:var(--accent); }
-    button:disabled { opacity:.5; cursor:default; }
-    #status { min-height:1.5rem; color:var(--accent); margin:.7rem 0; font-weight:600; }
-    #status.error { color:#992f2d; }
-    .scroll { overflow:auto; }
-    table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; }
-    td,th { border-bottom:1px solid var(--line); padding:.5rem; text-align:left; vertical-align:top; }
-    footer { border-top:1px solid var(--line); padding-top:.8rem; color:var(--muted); font-size:.9rem; }
-    a { color:var(--accent); }
-    
-  </style>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-WbXZWqzb10IA9TJcYDRVuXeDGtFY/XIR2OyQl/t4GgI='; style-src 'sha256-2DcMu/oQJDWKfZW0Nbey6oVIVWfEfRbE0U8NjKQVqzs='; worker-src blob:; img-src data:; connect-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="description" content="Bound the biggest drawdown your historical close prices could hide. Compare two possible paths and audit missing sessions offline.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 42 42'%3E%3Crect width='42' height='42' rx='12' fill='%2310473c'/%3E%3Cpath d='M7 20l7-6 7 14 9-16 5 4' fill='none' stroke='%23f5f4d9' stroke-width='3'/%3E%3Ccircle cx='21' cy='28' r='4.5' fill='%23ffb677'/%3E%3C/svg%3E">
+<title>Close Price Lab · Drawdown bounds</title>
+<style>
+:root {
+  --paper: #f4f5ef;
+  --card: #fffffb;
+  --ink: #153b34;
+  --sub: #4b645d;
+  --pine: #0d493d;
+  --green: #086553;
+  --copper: #a43c15;
+  --border: #d6ded4;
+  --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  font-family:
+    "Inter",
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    "PingFang SC",
+    "Microsoft YaHei",
+    Arial,
+    sans-serif;
+  background: var(--paper);
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  font-size: 16px;
+}
+* {
+  box-sizing: border-box;
+}
+[hidden] {
+  display: none !important;
+}
+body,
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+p,
+small {
+  line-height: 1.54;
+  color: var(--sub);
+  font-size: 0.93rem;
+  overflow-wrap: anywhere;
+}
+p:empty {
+  display: none;
+}
+button,
+textarea,
+input {
+  color: inherit;
+  font: inherit;
+  min-width: 0;
+  max-width: 100%;
+  accent-color: var(--pine);
+}
+button,
+textarea,
+input:not([type="range"], [type="checkbox"], [type="file"]) {
+  border-radius: 9px;
+  border: 1px solid #9aaea4;
+  background: var(--card);
+  padding: 0.57rem 0.78rem;
+}
+button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.54rem;
+  min-height: 39px;
+  font-weight: 600;
+  line-height: 1.3;
+  font-size: 0.9rem;
+  cursor: pointer;
+  text-decoration: none;
+  transition: background 0.12s ease-in;
+  border-color: var(--border);
+}
+button:disabled,
+input:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+button:hover:enabled {
+  background: #e3ede5;
+  border-color: #97afa4;
+}
+button:active:enabled {
+  transform: translateY(1px);
+}
+button.primary {
+  background: var(--pine);
+  border-color: var(--pine);
+  color: white;
+  padding: 0.73rem 1rem;
+}
+button.primary:enabled:hover {
+  background: #176553;
+  border-color: #176553;
+}
+:focus-visible {
+  outline: 3px solid #155db4;
+  outline-offset: 3px;
+}
+input[type="checkbox"] {
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  flex-shrink: 0;
+}
+label {
+  font-size: 0.94rem;
+  font-weight: 600;
+  display: block;
+}
+input[type="file"] {
+  font-size: 0.88rem;
+  display: block;
+}
+textarea {
+  display: block;
+  font: 14px/1.55 var(--mono);
+  width: 100%;
+  resize: vertical;
+  min-height: 128px;
+}
+h1 {
+  font:
+    normal clamp(2rem, 4.22vw, 3.25rem) / 1.1 Georgia,
+    "Times New Roman",
+    serif;
+  letter-spacing: -0.038em;
+  text-wrap: balance;
+}
+:lang(zh-CN) h1 {
+  font-family: "Songti SC", "STSong", "Noto Serif CJK SC", serif;
+  font-size: clamp(1.9rem, 4vw, 2.8rem);
+  letter-spacing: 0;
+  line-height: 1.3;
+}
+h2 {
+  font-size: 1.17rem;
+  font-weight: 650;
+  line-height: 1.3;
+  letter-spacing: -0.018em;
+}
+h3 {
+  font-size: 1rem;
+}
+.wrap {
+  width: min(1160px, 92%);
+  margin-inline: auto;
+}
+header {
+  background: #fafbf5;
+  border-bottom: 1px solid var(--border);
+}
+.bar,
+.brand,
+.actions,
+nav,
+.private,
+.intro,
+.samples,
+.charttop,
+.heading,
+.rowfield,
+.tinyline,
+.evidence,
+.downloads,
+.checkline,
+.dialogbuttons,
+footer {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.bar {
+  min-height: 76px;
+  justify-content: space-between;
+}
+.brand {
+  font-weight: 750;
+  font-size: 1.25rem;
+  letter-spacing: -0.045em;
+  line-height: 1.1;
+}
+.actions {
+  gap: 1.35rem;
+}
+.private {
+  gap: 6px;
+  color: var(--sub);
+  font-size: 0.86rem;
+}
+nav {
+  gap: 2px;
+  background: #e9ede5;
+  border-radius: 11px;
+  padding: 4px;
+}
+nav button,
+.samples button {
+  background: transparent;
+  color: var(--sub);
+  border: 1px solid transparent;
+  min-height: 36px;
+  padding: 0.42rem 0.88rem;
+}
+nav button[aria-pressed="true"] {
+  background: #fff;
+  border: 1px solid #dae1d8;
+  color: var(--ink);
+  box-shadow: 0 1px 3px #18392f0c;
+}
+#language {
+  min-width: 60px;
+  padding: 0.4rem 0.7rem;
+  min-height: 36px;
+}
+.intro {
+  margin: 40px 0 24px;
+  justify-content: space-between;
+}
+.intro p {
+  margin-top: 10px;
+  font-size: 1.02rem;
+}
+.intro button {
+  flex-shrink: 0;
+}
+.samples {
+  margin: 0 0 17px;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.label {
+  font-size: 0.82rem;
+  color: var(--sub);
+  font-weight: 550;
+  letter-spacing: 0.008em;
+}
+.samples .label {
+  margin-right: 0.52rem;
+}
+.samples button {
+  padding: 0.4rem 0.75rem;
+  border-radius: 100px;
+}
+.samples button[aria-pressed="true"] {
+  color: #0a5143;
+  background: #dceae0;
+  border-color: #abc8b4;
+}
+.stage,
+.twocol,
+.historygrid,
+.inputgrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.91fr) minmax(325px, 1fr);
+  gap: 18px;
+  align-items: stretch;
+}
+.stage > *,
+.twocol > *,
+.inputgrid > *,
+.historygrid > * {
+  min-width: 0;
+}
+.panel,
+.settings {
+  border-radius: 20px;
+}
+.panel {
+  background: var(--card);
+  border: 1px solid var(--border);
+  box-shadow: 0 2px 5px #13392c03;
+}
+.chartbox {
+  padding: 25px 28px 18px;
+  display: flex;
+  flex-direction: column;
+}
+.charttop,
+.heading,
+.evidence,
+.rowfield,
+.tinyline,
+footer {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+#verdict {
+  font-size: 0.96rem;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+#verdict:before {
+  content: "";
+  display: block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #0b845b;
+  box-shadow: 0 0 0 4px #dff0df;
+  margin-left: 3px;
+  flex-shrink: 0;
+}
+#verdict[data-result="possible"]:before {
+  background: #ce6025;
+  box-shadow: 0 0 0 4px #ffebd9;
+}
+#verdict[data-result="invalid"]:before,
+#verdict[data-result="inconsistent"]:before {
+  background: #ae2e17;
+  box-shadow: 0 0 0 4px #fee2df;
+}
+.ticker {
+  font: 0.82rem var(--mono);
+  color: var(--sub);
+}
+.numbers {
+  display: grid;
+  grid-template-columns: 1fr 1.19fr;
+  margin: 23px 0 9px;
+}
+.numbers > div:last-child {
+  padding-left: clamp(14px, 3vw, 34px);
+  border-left: 1px solid var(--border);
+}
+.numbers > div:first-child {
+  padding-right: 8px;
+}
+.numbers strong {
+  font-size: clamp(1.7rem, 3vw, 2.54rem);
+  font-weight: 600;
+  line-height: 1.14;
+  letter-spacing: -0.05em;
+  display: block;
+  margin-top: 5px;
+  overflow-wrap: anywhere;
+}
+.numbers strong.long {
+  font-size: clamp(1.2rem, 2.1vw, 1.8rem);
+  margin-top: 11px;
+}
+#possible {
+  color: var(--copper);
+}
+.graphic {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+canvas {
+  display: block;
+  max-width: 100%;
+  width: 100%;
+  height: 235px;
+}
+.legend {
+  display: flex;
+  gap: 9px 20px;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  margin: 8px 0 16px;
+  font-size: 0.83rem;
+  color: var(--sub);
+}
+.key {
+  display: inline-flex;
+  gap: 7px;
+  align-items: center;
+}
+.key:before {
+  content: "";
+  width: 22px;
+  height: 0;
+  display: inline-block;
+  border-top: 3px solid var(--green);
+}
+.key.calm:before {
+  border-top: 3px dotted #22698c;
+}
+.key.adverse:before {
+  border-top: 3px dashed #c6501d;
+}
+.key.missing:before {
+  height: 10px;
+  background: #f7e4cd;
+  width: 16px;
+  border: 1px solid #d3956a;
+}
+.chartfooter {
+  border-top: 1px solid var(--border);
+  padding-top: 14px;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.chartfooter p {
+  font-size: 0.9rem;
+}
+button.linkbutton {
+  background: none;
+  color: var(--green);
+  font-size: 0.85rem;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  white-space: nowrap;
+  min-height: 30px;
+  font-weight: 600;
+  padding: 4px 0;
+  border: none;
+}
+button.linkbutton:enabled:hover {
+  color: var(--ink);
+  background: none;
+  text-decoration-thickness: 2px;
+}
+.settings {
+  background: #103e35;
+  color: #f7fff7;
+  padding: 26px 27px 24px;
+  display: flex;
+  flex-direction: column;
+}
+.settings h2 {
+  font-size: 1.28rem;
+}
+.settings > p {
+  margin-top: 6px;
+}
+.settings p,
+.settings small {
+  color: #cfe3d8;
+}
+.settings .rowfield {
+  margin-top: 20px;
+}
+.settings :focus-visible {
+  outline-color: #ffe0a7;
+}
+.unit {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  background: #faffed14;
+  border: 1px solid #a8c8b0a3;
+  border-radius: 9px;
+  padding: 0 0.8rem 0 0.2rem;
+  font-size: 1.12rem;
+}
+.unit input[type="number"] {
+  background: transparent;
+  border: none;
+  color: inherit;
+  padding: 0.6rem 0 0.6rem 0.4rem;
+  text-align: right;
+  width: 94px;
+  font-weight: 600;
+  font-size: 1.2rem;
+  appearance: textfield;
+}
+.unit input::-webkit-inner-spin-button {
+  appearance: none;
+  margin: 0;
+}
+.unit:has(input:disabled) {
+  opacity: 0.55;
+}
+.settings input {
+  accent-color: #ccf4b5;
+}
+#slider {
+  display: block;
+  width: 100%;
+  height: 24px;
+  cursor: pointer;
+  margin: 13px 0 5px;
+}
+#slider:disabled {
+  cursor: default;
+}
+.tinyline {
+  gap: 6px;
+}
+.tinyline label,
+.checkline {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  font-size: 0.87rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+.settings .textonly {
+  min-height: 34px;
+  color: #d0f1c0;
+  border: none;
+  background: none;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  padding: 0.3rem 0;
+  font-size: 0.85rem;
+  text-align: right;
+}
+.settings .textonly:hover:enabled {
+  color: #fff;
+  background: none;
+}
+.settings .textonly:disabled {
+  text-decoration: none;
+}
+#capError {
+  color: #ffd4b9;
+  font-size: 0.93rem;
+  margin-top: 16px;
+}
+#threshold {
+  margin-top: auto;
+  padding-top: 22px;
+}
+#edge {
+  border-top: 1px solid #37655a;
+  padding-top: 19px;
+  font-size: 0.95rem;
+  color: #f6fff4;
+}
+.edgeBtns {
+  display: flex;
+  gap: 10px;
+  margin-top: 14px;
+}
+.edgeBtns button {
+  min-height: 41px;
+  flex: 1 1 auto;
+  background: transparent;
+  color: #fbfff5;
+  border-color: #7eb3a3;
+  transition: none;
+}
+.edgeBtns #first {
+  background: #d3efaf;
+  color: #154131;
+  border-color: #d3efaf;
+}
+.edgeBtns button:enabled:hover,
+.edgeBtns #first:enabled:hover {
+  background: #eefad8;
+  color: var(--ink);
+  border-color: #eefad8;
+}
+.edgeBtns button[aria-pressed="true"] {
+  outline: 2px solid #d3efaf;
+  outline-offset: 3px;
+}
+#gridNote {
+  display: block;
+  font-size: 0.8rem;
+  margin-top: 14px;
+  line-height: 1.45;
+}
+.twocol {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 18px 0;
+}
+.detail {
+  padding: 24px 28px;
+}
+.detail p {
+  margin-top: 8px;
+  font-size: 0.9rem;
+}
+.pairrow {
+  display: flex;
+  gap: 13px;
+  align-items: center;
+  margin: 17px 0 12px;
+}
+.pairrow label {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.82rem;
+  color: var(--sub);
+  line-height: 1.5;
+}
+.pairrow input {
+  margin-top: 4px;
+  display: block;
+  width: 100%;
+  min-height: 40px;
+  color: var(--ink);
+  font-size: 0.96rem;
+  font-weight: 500;
+}
+.pairrow > span {
+  margin-top: 23px;
+}
+#pairResult,
+#eligible {
+  font-size: 1.32rem;
+  color: var(--ink);
+  font-weight: 650;
+  letter-spacing: -0.025em;
+}
+#pairResult.invalid,
+#inputError,
+.error {
+  color: #9f3212;
+  font-size: 0.92rem;
+}
+#strips {
+  display: flex;
+  gap: 3px;
+  margin: 20px 0 15px;
+  height: 16px;
+  border-radius: 4px;
+  overflow: hidden;
+}
+#strips span {
+  flex-grow: 1;
+  background: #197562;
+}
+#strips .dim {
+  background: repeating-linear-gradient(120deg, #cbcfbf 0px 5px, #e8e9dc 5px 9px);
+}
+#folds {
+  display: grid;
+  gap: 7px;
+  font-size: 0.9rem;
+}
+#folds div {
+  display: flex;
+  justify-content: space-between;
+}
+#folds b {
+  font-family: var(--mono);
+}
+#ignored {
+  color: #903510;
+}
+.tablewrap {
+  overflow: auto;
+  margin: 15px 0 6px;
+}
+table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 0.88rem;
+  text-align: right;
+  line-height: 1.45;
+}
+th,
+td {
+  padding: 12px 10px;
+  border-bottom: 1px solid var(--border);
+  font-weight: 500;
+}
+th:first-child,
+td:first-child {
+  text-align: left;
+}
+th {
+  background: #f0f4ea;
+  font-weight: 600;
+  font-size: 0.85rem;
+}
+#rows th,
+#rows td {
+  white-space: nowrap;
+}
+#rows td {
+  font-family: var(--mono);
+}
+#rows td:nth-child(5) {
+  color: #1c6187;
+}
+#rows td:nth-child(6) {
+  color: var(--copper);
+}
+#pager {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  font-size: 0.85rem;
+  flex-wrap: wrap;
+  margin: 15px 0;
+}
+.evidence {
+  padding-top: 16px;
+  margin-top: 6px;
+  gap: 15px;
+}
+.evidence > div:first-child {
+  flex: 1;
+  min-width: min(320px, 100%);
+}
+.evidence p {
+  font-size: 0.86rem;
+  margin-top: 5px;
+}
+.downloads {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.downloads button {
+  padding: 0.6rem 0.85rem;
+}
+details {
+  margin: 24px 0;
+}
+summary {
+  cursor: pointer;
+  color: var(--green);
+  font-size: 1rem;
+  font-weight: 600;
+}
+.readme p {
+  margin-top: 10px;
+  max-width: 84ch;
+}
+pre {
+  padding: 15px;
+  background: #e8ebe3;
+  font-size: 0.82rem;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+footer {
+  margin: 30px 0 20px;
+  padding: 20px 0;
+  border-top: 1px solid var(--border);
+  font-size: 0.84rem;
+  color: var(--sub);
+}
+.historygrid {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr);
+}
+.historygrid label {
+  margin: 18px 0 7px;
+}
+.historygrid textarea {
+  height: 165px;
+}
+.historygrid .downloads {
+  margin-top: 16px;
+}
+.historygrid td {
+  overflow-wrap: anywhere;
+}
+#plot {
+  margin: 15px 0;
+  height: 244px;
+}
+#stats td:last-child {
+  text-align: right;
+  font-weight: 650;
+}
+dialog {
+  width: min(810px, 94%);
+  padding: 28px;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: var(--card);
+  color: var(--ink);
+  max-height: 92vh;
+  max-height: 92dvh;
+}
+dialog::backdrop {
+  background: rgba(11, 38, 34, 0.52);
+}
+dialog p {
+  font-size: 0.88rem;
+  margin-top: 8px;
+}
+.inputgrid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 22px 0;
+  gap: 22px;
+}
+.inputgrid p {
+  min-height: 3em;
+}
+.inputgrid textarea {
+  height: 170px;
+  margin-top: 10px;
+}
+.inputgrid button {
+  margin-top: 10px;
+}
+.dialogbuttons {
+  flex-wrap: wrap;
+}
+#window {
+  width: 112px;
+}
+#example {
+  margin-left: auto;
+}
+#inputs .dragging {
+  outline: 3px dashed var(--pine);
+  background: #f1ffe9;
+}
+@media (max-width: 1010px) {
+  .wrap {
+    width: 94%;
+  }
+  .stage,
+  .twocol {
+    gap: 12px;
+  }
+  .twocol {
+    margin: 12px 0;
+  }
+  .chartbox,
+  .detail,
+  .settings {
+    padding: 20px;
+  }
+  .numbers > div:last-child {
+    padding-left: 16px;
+  }
+  .stage {
+    grid-template-columns: minmax(0, 1.6fr) minmax(309px, 1fr);
+  }
+  .charttop,
+  .legend,
+  .heading {
+    gap: 6px 14px;
+  }
+  .chartfooter {
+    flex-wrap: wrap;
+    gap: 2px;
+  }
+  .pairrow {
+    gap: 6px;
+  }
+}
+@media (max-width: 820px) {
+  .stage,
+  .historygrid,
+  .twocol {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .private {
+    display: none;
+  }
+  .intro {
+    align-items: flex-start;
+    margin: 28px 0 19px;
+  }
+  .settings {
+    display: block;
+  }
+  .numbers strong {
+    font-size: 2rem;
+  }
+  .numbers > div:last-child {
+    padding-left: 30px;
+  }
+  .samples .label {
+    width: 100%;
+    margin-bottom: 4px;
+  }
+  .historygrid .panel {
+    max-width: 100%;
+  }
+}
+@media (max-width: 600px) {
+  .wrap {
+    width: calc(100% - 28px);
+  }
+  .bar {
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 14px 0 10px;
+  }
+  .brand {
+    font-size: 1.13rem;
+    gap: 9px;
+  }
+  .brand svg {
+    width: 34px;
+    height: 34px;
+  }
+  nav {
+    order: 3;
+    width: 100%;
+  }
+  nav button {
+    flex: 1;
+    padding: 0.38rem 0.5rem;
+  }
+  .intro {
+    flex-direction: column;
+    gap: 13px;
+    margin: 22px 0 15px;
+  }
+  .intro p {
+    font-size: 0.93rem;
+  }
+  .intro button {
+    padding: 0.55rem 0.8rem;
+  }
+  .samples {
+    gap: 3px;
+    margin-bottom: 12px;
+  }
+  .samples button {
+    padding: 0.43rem 0.62rem;
+    font-size: 0.83rem;
+  }
+  .panel,
+  .settings {
+    border-radius: 15px;
+  }
+  .detail,
+  .chartbox,
+  .settings {
+    padding: 17px;
+  }
+  .numbers {
+    margin: 17px 0 6px;
+    grid-template-columns: 1fr 1fr;
+  }
+  .numbers strong {
+    font-size: clamp(1.28rem, 6.5vw, 1.9rem);
+  }
+  .numbers strong.long {
+    font-size: 1.1rem;
+    line-height: 1.26;
+    margin-top: 6px;
+  }
+  .numbers > div:last-child {
+    padding-left: 14px;
+  }
+  .numbers .label {
+    font-size: 0.76rem;
+    line-height: 1.4;
+    display: block;
+    min-height: 2.8em;
+  }
+  :lang(zh-CN) .numbers .label {
+    min-height: auto;
+  }
+  .legend {
+    justify-content: flex-start;
+    font-size: 0.78rem;
+    gap: 8px 13px;
+    margin: 5px 0 15px;
+  }
+  .key:before {
+    width: 17px;
+  }
+  #chart {
+    height: 206px;
+  }
+  .chartfooter p {
+    font-size: 0.85rem;
+  }
+  .inputgrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .inputgrid p {
+    min-height: 0;
+  }
+  .inputgrid textarea {
+    height: 110px;
+    min-height: 100px;
+  }
+  .dialogbuttons {
+    gap: 8px;
+  }
+  #example {
+    margin-left: 0;
+  }
+  dialog {
+    padding: 16px;
+  }
+  .downloads button {
+    font-size: 0.86rem;
+  }
+  .pairrow {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .pairrow > span {
+    display: none;
+  }
+  .pairrow input {
+    max-width: 100%;
+  }
+  .tablewrap {
+    margin-inline: 0;
+  }
+  #rows,
+  #rows tbody,
+  #rows tr {
+    display: block;
+    width: 100%;
+  }
+  #rows thead {
+    position: absolute;
+    clip-path: inset(50%);
+    height: 1px;
+    width: 1px;
+    overflow: hidden;
+  }
+  #rows tr + tr {
+    margin-top: 18px;
+  }
+  #rows td {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    align-items: baseline;
+    padding: 9px 6px;
+    flex-wrap: wrap;
+  }
+  #rows td:first-child {
+    background: #f0f4ea;
+    font-weight: 600;
+  }
+  #rows td:before {
+    content: attr(data-title);
+    font:
+      500 0.83rem/1.45 system-ui,
+      sans-serif;
+    color: var(--sub);
+  }
+  .legend {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 9px 5px;
+  }
+  footer {
+    font-size: 0.8rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}
+@media (forced-colors: active) {
+  #strips {
+    display: none;
+  }
+  .key:before {
+    border-color: currentColor;
+  }
+  button[aria-pressed="true"] {
+    outline: 2px solid Highlight;
+  }
+}
+#lookup {
+  margin-top: 18px;
+}
+.lookcols {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 32px;
+  margin-top: 15px;
+}
+.lookcols > div:first-child > p:first-child {
+  margin-top: 0;
+}
+.probeFields,
+.stepper {
+  display: flex;
+  gap: 12px;
+  align-items: end;
+  flex-wrap: wrap;
+}
+.probeFields {
+  margin: 16px 0 12px;
+}
+.probeFields > div,
+.probeFields > label {
+  min-width: 0;
+}
+.probeFields > label {
+  flex: 1 0 136px;
+}
+.stepper {
+  flex-wrap: nowrap;
+  gap: 5px;
+}
+.stepper button {
+  font-size: 1.2rem;
+  padding: 0.4rem 0.75rem;
+}
+#lookupDay,
+#found,
+.stepper button {
+  min-height: 42px;
+  margin-top: 6px;
+}
+#found {
+  display: block;
+  width: 100%;
+  font-weight: 500;
+}
+#lookupDay {
+  min-width: 0;
+}
+#trials button {
+  min-height: 33px;
+  padding: 0.36rem 0.69rem;
+  border-radius: 7px;
+  font-family: var(--mono);
+}
+#trials button[aria-pressed="true"] {
+  background: #e0efdf;
+  border-color: #63987c;
+}
+#decision,
+#needLimit {
+  font-size: 1rem;
+  font-weight: 600;
+  margin-top: 14px;
+  color: #15574b;
+}
+#decision[data-result="inconsistent"],
+#decision[data-result="invalid"],
+#decision[data-result="observed"] {
+  color: #913412;
+}
+#bands {
+  padding: 0;
+  margin: 8px 0 0;
+  list-style: none;
+  font: 0.91rem/1.45 var(--mono);
+}
+#bands li {
+  display: flex;
+  gap: 5px 15px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  padding: 9px 8px;
+  align-items: center;
+}
+#bands li + li {
+  border-top: 1px solid var(--border);
+}
+#bands li > span {
+  overflow-wrap: anywhere;
+}
+#bands li > strong {
+  font:
+    600 0.85rem/1.4 system-ui,
+    sans-serif;
+  color: var(--green);
+}
+#bands li[data-result="observed"] > strong {
+  color: #9c3511;
+}
+#bands li[data-result="possible"] > strong {
+  color: #4a5869;
+}
+#bands li.active {
+  background: #eef4e7;
+  outline: 1px solid #acc0aa;
+  border-radius: 5px;
+}
+#roundNote {
+  font-size: 0.81rem;
+}
+@media (max-width: 1010px) {
+  #lookup {
+    margin-top: 12px;
+  }
+  .lookcols {
+    gap: 18px;
+  }
+}
+@media (max-width: 820px) {
+  .lookcols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 500px) {
+  .probeFields > div {
+    width: 100%;
+  }
+  #lookupDay {
+    flex: 1;
+  }
+  #bands li {
+    padding-inline: 5px;
+  }
+  #bands {
+    font-size: 0.86rem;
+  }
+}
+</style>
 </head>
 <body>
-<main>
-<header><h1>Close Price Lab</h1><p>Explore daily closing prices from a CSV. See drawdown, moving averages and a historical range for a chosen holding period.</p><p lang="zh-CN">导入日收盘价 CSV，计算累计涨跌、最大回撤、均线及持有期历史收益分布。</p></header>
-<section><div class="grid"><label>Open price CSV · 导入价格<input type="file" id="file" accept=".csv,text/csv"></label><label>Holding period in rows · 持有期<input type="number" min="1" max="252" value="5" id="horizon"></label></div><label>Price history · 价格数据<textarea id="source" spellcheck="false"></textarea></label><small>One row per trading session. Use Date and Close or Adj Close. Adjusted close takes priority. Examples use synthetic prices.</small><div class="actions"><button class="primary" id="analyze">Analyze · 分析</button><button id="sample">Load sample · 示例</button><button id="save" disabled>Export report</button></div></section>
-<section><h2>Close and 20-session average · 价格与均线</h2><canvas style="width:100%;height:220px" id="plot" role="img" aria-label="Closing price and 20-session moving average"></canvas><p class="hint">Green · close &nbsp; Orange · 20-session simple moving average</p><div class="scroll"><table><tbody id="stats"></tbody></table></div><p id="note" class="hint"></p></section>
-<p id="status" role="status" aria-live="polite"></p>
-<footer>Runs locally in your browser · <a href="https://github.com/DamienHarry/close-price-lab">Source and usage</a> · MIT</footer>
+<header>
+<div class="wrap bar">
+<div class="brand"><svg viewBox="0 0 42 42" width="40" height="40" aria-hidden="true">
+<rect width="42" height="42" rx="12" fill="#10473c"/>
+<path d="M7 20l7-6 7 14 9-16 5 4" fill="none" stroke="#f5f4d9" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="21" cy="28" r="4.6" fill="#ffb677" stroke="#10473c" stroke-width="2.2"/></svg>Close Price Lab</div>
+<nav><button id="gaps" aria-pressed="true" data-zh="缺口分析">Missing closes</button><button id="history" aria-pressed="false" data-zh="历史统计">Price history</button></nav>
+<div class="actions"><span class="private"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg><span data-zh="全程本地处理">Local only</span></span><button id="language" lang="zh-CN">中文</button></div>
+</div>
+</header>
+<main class="wrap">
+<noscript>This offline tool needs JavaScript. 使用此离线工具需启用 JavaScript。</noscript>
+<section id="gapView">
+<div class="intro">
+<div><h1 id="question">What could one missing close hide?</h1>
+<p id="story"></p></div>
+<button class="primary" id="openInputs" aria-haspopup="dialog"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 16V3M6 9l6-6 6 6M4 14v6h16v-6"/></svg><span id="importLabel" data-zh="导入数据">Use my data</span></button></div>
+<div class="samples" role="group" aria-label="Datasets" data-label="数据示例">
+<span class="label" data-zh="虚构示例">Fictional data</span>
+<button id="holiday" aria-pressed="true" data-zh="少一行">One row missing</button><button id="restore" aria-pressed="false" data-zh="补回 78">Restore 78</button><button id="twins" aria-pressed="false" data-zh="连续缺两行">Two missing rows</button><button id="middle" aria-pressed="false" data-zh="查周三的价格">Find Wednesday’s close</button><button id="mine" hidden aria-pressed="false" data-zh="我的数据">My data</button><button id="forget" hidden data-zh="清除导入数据">Clear my data</button>
+</div>
+<div class="stage">
+<article class="panel chartbox">
+<div class="charttop"><h2 id="verdict" aria-live="polite" aria-atomic="true"></h2><span class="ticker" id="observedCount"></span></div>
+<div class="numbers">
+<div><span class="label" data-zh="已知收盘价的回撤">Observed drawdown</span><strong id="measured"></strong></div>
+<div><span class="label" data-zh="最大可能回撤">Largest possible</span><strong id="possible"></strong></div>
+</div>
+<div class="graphic"><canvas id="chart" role="img" aria-describedby="narrative" aria-label="Close prices by session" data-label="各交易日的收盘价"></canvas></div>
+<div class="legend"><span class="key known" data-zh="已知收盘价">Known closes</span><span class="key calm" data-zh="最浅回撤路径">Smallest drop</span><span class="key adverse" data-zh="最深回撤路径">Largest drop</span><span class="key missing" data-zh="缺失">Missing</span></div>
+<div class="chartfooter">
+<p id="narrative"></p>
+<button class="linkbutton" id="zoom" hidden data-zh="查看全部">Show all</button>
+</div>
+</article>
+<aside class="settings" aria-labelledby="settingsHeading">
+<h2 id="settingsHeading" data-zh="检验假设">Test an assumption</h2>
+<p data-zh="给每相邻两个交易日之间的涨跌幅设限。">Limit the change between consecutive sessions.</p>
+<div class="rowfield"><label for="cap" data-zh="单日上限 ±">Daily limit ±</label><div class="unit"><input id="cap" type="number" step="0.01" min="0" max="99" value="36" inputmode="decimal" aria-describedby="capError"><span>%</span></div></div>
+<input id="slider" type="range" min="0" max="9900" step="1" value="3600" aria-label="Limit in basis points" data-label="单日限制，单位为基点">
+<div class="tinyline"><label for="uncapped"><input id="uncapped" type="checkbox"><span data-zh="不设上限">No limit</span></label><button id="fit" class="textonly"></button></div>
+<div class="rowfield"><label for="target" data-zh="回撤阈值">Drawdown to test</label><div class="unit"><input id="target" type="number" min="0.01" max="100" step="0.01" inputmode="decimal" value="25" aria-describedby="capError"><span>%</span></div></div>
+<div id="capError" role="alert" hidden></div>
+<div id="threshold">
+<p id="edge"></p>
+<div class="edgeBtns"><button id="below"></button><button id="first"></button></div>
+<small id="gridNote" data-zh="每次调整 0.01 个百分点，按精确值比较。">Steps of 0.01 percentage points. Decisions use exact values.</small>
+</div>
+</aside>
+</div>
+<section id="lookup" class="panel detail" aria-labelledby="lookTitle">
+<div class="heading"><h2 id="lookTitle" data-zh="只找回一个价格，能判断回撤吗？">Could one recovered close settle it?</h2>
+<button id="saveBands" data-zh="区间 JSON">Price ranges JSON</button></div>
+<p id="needLimit" data-zh="设置与已知价格相容的单日限制，再来检查缺失日。">Set a compatible daily limit to inspect a missing date.</p>
+<div id="lookupBody">
+<div class="lookcols"><div>
+<p data-zh="试填其中一天的价格，其他缺口保持未知。试填不会修改原始数据或上方图表。">Try one price with all other gaps still unknown. The original data and chart above stay unchanged.</p>
+<div class="probeFields"><div><label for="lookupDay" data-zh="缺失的交易日">Missing session</label>
+<div class="stepper"><button id="backGap" aria-label="Previous missing session" data-label="上一个缺失日">‹</button>
+<input id="lookupDay" type="date"><button id="forwardGap" aria-label="Next missing session" data-label="下一个缺失日">›</button></div>
+</div><label for="found"><span data-zh="试填收盘价">Try a close</span><input id="found" inputmode="decimal" type="text" autocomplete="off" spellcheck="false" maxlength="96"></label>
+</div>
+<div id="trials" class="downloads"></div>
+<p id="decision" role="status" aria-atomic="true"></p></div>
+<div><h3 id="bandTitle"></h3><ol id="bands"></ol>
+<p id="roundNote" data-zh="方括号包含端点，圆括号不含端点。≈ 表示近似值，试填价格按精确值判断。区间文件包含日期和精确价格。">Square brackets include a boundary. Parentheses exclude it. ≈ marks rounding. The test uses exact values. The file includes a date and exact prices.</p>
+</div></div>
+</div></section>
+<div class="twocol">
+<section class="panel detail">
+<div class="heading"><h2 data-zh="对比两个交易日">Compare two sessions</h2><button class="linkbutton" id="useWorst" data-zh="使用最深峰谷">Use largest drop</button></div>
+<p data-zh="两个端点必须能出现在同一条路径上。">Both closes must fit the same path.</p>
+<div class="pairrow">
+<label for="fromDay"><span data-zh="起始日">From</span><input type="date" id="fromDay"></label><span aria-hidden="true">→</span>
+<label for="toDay"><span data-zh="结束日">To</span><input type="date" id="toDay"></label>
+</div>
+<p id="pairResult" role="status"></p><p id="pairWhy"></p>
+</section>
+<section class="panel detail">
+<div class="heading"><h2 data-zh="还有多少可用窗口？">Which windows survive?</h2><strong id="eligible"></strong></div>
+<p id="windowInfo"></p>
+<div id="strips" aria-hidden="true"></div>
+<div id="folds"></div>
+<p id="ignored"></p>
+</section>
+</div>
+<section class="detail panel">
+<div class="heading"><h2 data-zh="逐日核对价格">Inspect the closes</h2><label class="checkline"><input id="onlyGaps" type="checkbox" checked><span data-zh="只看缺口">Missing only</span></label></div>
+<p id="rowNote" data-zh="同一行的上下界分别可达。跨行拼接时须重新检查单日上限。">Each interval is attainable for one date. Combining extremes across dates can break the daily limit.</p>
+<div class="tablewrap" tabindex="0" role="region" aria-label="Session prices and completions" data-label="各日价格和假设路径">
+<table id="rows"><thead><tr><th data-zh="交易日">Session</th><th data-zh="已知">Known</th><th data-zh="最低价">Lowest</th><th data-zh="最高价">Highest</th><th data-zh="最浅回撤路径">Smallest drop path</th><th data-zh="最深回撤路径">Largest drop path</th></tr></thead><tbody id="entries"></tbody></table></div>
+<div id="pager"><button id="previous" data-zh="上一页">Previous</button><span id="range"></span><button id="next" data-zh="下一页">Next</button></div>
+<div class="evidence">
+<div><h3 data-zh="下载核对材料">Save the calculation</h3><p id="privacy" data-zh="摘要包含比例和阈值，省略日期与价格。完整核对文件包含日期、价格及两条假设路径，请妥善保管。">The summary contains ratios and thresholds without dates or prices. Keep the full proof private. It includes dates, prices and both synthetic paths.</p></div>
+<div class="downloads"><button id="counts" data-zh="摘要 JSON">Summary JSON</button><button class="primary" id="proof" data-zh="完整核对 JSON">Private proof JSON</button></div>
+</div>
+<p id="exportNote" role="status"></p>
+</section>
+<details class="readme"><summary data-zh="算法与适用范围">How to read these bounds</summary>
+<p data-zh="回撤深度为从峰值跌到其后谷底的最大百分比，以正数显示。只要已知价格能满足限制，最浅的回撤就等于已观察到的回撤。每一段缺口内总能选择单调的补全路径。">Drawdown depth is the largest percentage fall from a peak to a later trough, shown as a positive number. When the limit fits, a monotone path through each gap attains the observed depth. This is the smallest possible drawdown.</p>
+<p data-zh="对每个未知日，先从两侧已知价格推算能达到的价格区间。对任一对日期，结束价和起始价之比还受中间每一步涨跌的限制。工具求出最大的可行跌幅，并构造出恰好达到这个跌幅的完整路径。">Each missing price must be reachable from the known closes on either side. The end-to-start price ratio for a pair of dates must also respect every intervening step. The lab finds the greatest possible fall and builds a path that attains it.</p>
+<p data-zh="每个应有交易日占一格。价格须为正。区间两端也可能缺失，工具不会推断交易日历。未设置单日限制时，若存在缺口，最大回撤可任意接近 100%，但无法等于 100%。">One position represents one expected session, including missing endpoints. Prices must be positive. You provide the calendar. With any gap and no daily limit, a drawdown can approach 100% without reaching it.</p>
+<p data-zh="查价时，工具会考虑所有符合该价格的其他路径。若已知价格和试填值本身就能证明回撤达到阈值，会显示已确认。若所有补全路径都达不到阈值，则可排除。其余情况仍需更多记录。">The one-price test checks every path consistent with the proposed close. If the known closes plus this one show the target drop, it is confirmed. If no path can reach it, the drop is ruled out. Otherwise you need more records.</p>
+<p data-zh="图和表格使用近似数值。完整核对文件保存有理数。在仓库内用 Python 独立复算，可加上原始价格和 Session Lens 计划。">The chart and table show approximate values. The proof stores exact fractions. The repository includes a separate Python check that can also compare the original CSV and Session Lens plan.</p>
+<pre>python verify_bounds.py close-proof.json
+python verify_bounds.py close-proof.json --prices prices.csv --plan plan.json
+python verify_bounds.py close-proof.json --prices prices.csv --dates dates.csv --window 2</pre>
+</details>
+</section>
+<section id="historyView" hidden>
+<div class="intro"><div><h1 data-zh="回看已知价格的变化">Follow the observed closes</h1><p data-zh="按 CSV 行数计算持有期，行间没有补值。回撤以负数表示。">Holding periods count rows in your CSV. This view skips unlisted dates and shows drawdowns as negative returns.</p></div></div>
+<div class="historygrid">
+<div class="panel detail">
+<h2 data-zh="收盘价 CSV">Price CSV</h2>
+<label for="file" data-zh="打开本地文件">Open a file</label><input id="file" type="file" accept=".csv,text/csv">
+<label for="source" data-zh="或粘贴数据">Or paste data</label><textarea id="source" spellcheck="false" autocomplete="off"></textarea>
+<label for="horizon" data-zh="持有期，单位为行">Holding period in rows</label><input id="horizon" type="number" min="1" max="252" value="5" step="1">
+<div class="downloads"><button id="analyze" class="primary" data-zh="计算">Analyze</button><button id="sample" data-zh="虚构示例">Fictional sample</button><button id="save" data-zh="下载 JSON" disabled>Save JSON</button></div>
+<p role="status" id="status"></p>
+</div>
+<div class="panel detail"><h2 data-zh="价格与 20 行均线">Price and 20-row average</h2>
+<canvas id="plot" role="img" aria-describedby="note" aria-label="Closes and moving average" data-label="收盘价与移动平均值"></canvas>
+<table><tbody id="stats"></tbody></table><p id="note"></p></div>
+</div>
+</section>
 </main>
+<footer class="wrap"><span data-zh="仅供历史数据核查。假设路径不代表真实行情。">Historical data checks only. Synthetic paths are hypothetical.</span><span data-zh="在浏览器中离线运行 · 无数据上传">Runs offline in your browser · No uploads</span></footer>
+<dialog id="inputs" aria-labelledby="dialogTitle">
+<div class="heading"><h2 id="dialogTitle" data-zh="导入收盘价和交易日">Load prices and sessions</h2><button id="cancel" data-zh="取消">Cancel</button></div>
+<p data-zh="两个输入均为 UTF-8，每个最多 5 MB。可拖放至相应文本框。导入数据后默认不设单日涨跌限制。">Use UTF-8 files up to 5 MB each. Drop files into either text box. Your own data opens without a daily limit.</p>
+<div class="inputgrid">
+<div><label for="prices" data-zh="收盘价 CSV">Price CSV</label><p data-zh="包含 date、close，若有复权价 Adj Close 则优先使用。">Use date and close. Adj Close takes priority.</p>
+<button id="pickPrices" data-zh="选择 CSV">Choose CSV</button><input type="file" id="priceFile" accept=".csv,text/csv" hidden>
+<textarea id="prices" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="date,close&#10;2026-12-21,100&#10;2026-12-23,104"></textarea></div>
+<div><label for="schedule" data-zh="应有日期 CSV 或计划 JSON">Dates CSV or plan JSON</label><p data-zh="单列 date，严格升序。也可用 Session Lens v1 日期计划。">One ascending date column or a Session Lens v1 plan.</p>
+<button id="pickSchedule" data-zh="选择日期文件">Choose calendar</button><input type="file" id="scheduleFile" accept=".json,.csv,text/csv,application/json" hidden>
+<textarea id="schedule" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="date&#10;2026-12-21&#10;2026-12-22&#10;2026-12-23"></textarea></div>
+</div>
+<div class="dialogbuttons"><label for="window" data-zh="回看天数">Window in sessions</label><input id="window" type="number" min="2" max="1000000" step="1" value="2"><button id="example" data-zh="填入示例">Fill example</button><button class="primary" id="apply" data-zh="分析数据">Analyze data</button></div>
+<p role="alert" id="inputError"></p><p data-zh="最多 16,000 个应有交易日，最多连续缺 96 个。计划文件自带回看天数。使用 YYYY-MM-DD 日期和正价格。">Use up to 16,000 expected sessions and at most 96 missing in a row. Plans supply their own window. Use YYYY-MM-DD dates and positive prices.</p>
+</dialog>
 <script>
+/*
+MIT License
+
+Copyright (c) 2026 DamienHarry
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+*/
+(() => {
 "use strict";
-const $ = id => document.getElementById(id);
-function statusMessage(message, error = false) {
-  $("status").textContent = message;
-  $("status").classList.toggle("error", error);
-}
-function downloadText(name, content, type = "text/plain;charset=utf-8") {
-  const url = URL.createObjectURL(new Blob([content], {type}));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = name;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-function readTable(source, delimiter = ",") {
+"use strict";
+
+// CSV reader and historic metrics shared by the two views.
+function readTable(source, delimiter = ",", maxRows = 250001) {
   const text = source.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
   if (!text.trim()) throw Error("Enter a table with a header row.");
   const rows = [];
-  let row = [], cell = "", quoted = false, closed = false;
-  function finishCell() { row.push(cell); cell=""; closed=false; }
-  for (let i=0; i<text.length; i++) {
+  let row = [],
+    cell = "",
+    quoted = false,
+    closed = false;
+  let fields = 0;
+  function finishCell() {
+    if (rows.length >= maxRows || ++fields > 1200000) throw Error("Table is too large.");
+    row.push(cell);
+    cell = "";
+    closed = false;
+  }
+  for (let i = 0; i < text.length; i++) {
     const ch = text[i];
     if (quoted) {
-      if (ch === '"' && text[i+1] === '"') { cell += '"'; i++; }
-      else if (ch === '"') { quoted=false; closed=true; }
-      else cell += ch;
+      if (ch === '"' && text[i + 1] === '"') {
+        cell += '"';
+        i++;
+      } else if (ch === '"') {
+        quoted = false;
+        closed = true;
+      } else cell += ch;
     } else if (ch === delimiter) finishCell();
-    else if (ch === "\n") { finishCell(); rows.push(row); row=[]; }
-    else if (ch === '"' && cell === "" && !closed) quoted=true;
-    else if (closed || ch === '"') throw Error("Unexpected character around row " + (rows.length+1) + ".");
+    else if (ch === "\n") {
+      finishCell();
+      rows.push(row);
+      row = [];
+    } else if (ch === '"' && cell === "" && !closed) quoted = true;
+    else if (closed || ch === '"')
+      throw Error("Unexpected character around row " + (rows.length + 1) + ".");
     else cell += ch;
   }
   if (quoted) throw Error("A quoted field is missing its closing quote.");
-  if (cell || row.length || closed || !text.endsWith("\n")) { finishCell(); rows.push(row); }
-  if (rows.some(r => r.length !== rows[0].length)) throw Error("Rows have different column counts.");
+  if (cell || row.length || closed || !text.endsWith("\n")) {
+    finishCell();
+    rows.push(row);
+  }
+  if (rows.some((r) => r.length !== rows[0].length))
+    throw Error("Rows have different column counts.");
   return rows;
 }
-function priceSeries(source) {
-  if (source.length>5000000) throw Error("Use at most 5 million CSV characters.");
-  const [head,...data] = readTable(source.trim());
-  const names = head.map(x => x.trim().toLowerCase().replace(/[\s_]/g,""));
-  const relevant=names.filter(x=>["adjclose","adjustedclose","date","close"].includes(x))
-    .map(x=>x==="adjustedclose"?"adjclose":x);
-  if (new Set(relevant).size!==relevant.length) throw Error("Ambiguous date or close columns.");
-  const di=names.indexOf("date");
-  const pi=names.includes("adjclose") ? names.indexOf("adjclose") :
-    names.includes("adjustedclose") ? names.indexOf("adjustedclose") : names.indexOf("close");
-  if(di<0 || pi<0) throw Error("Expected Date and Close or Adj Close columns.");
-  const rows=data.map((r,i)=>{
-    const date=r[di].trim(), d=new Date(date+"T12:00:00Z"), price=Number(r[pi]);
-    if(!/^\d{4}-\d\d-\d\d$/.test(date) || !Number.isFinite(+d) || d.toISOString().slice(0,10)!==date ||
-       !/^[+]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(r[pi].trim()) ||
-       !Number.isFinite(price) || price<=0) throw Error("Invalid date or price at row "+(i+2)+".");
-    return {date,price};
-  }).sort((a,b)=>a.date.localeCompare(b.date));
-  if(rows.some((r,i)=>i>0 && rows[i-1].date===r.date)) throw Error("Duplicate dates found.");
+function priceFields(source, maxRows = 250000) {
+  if (source.length > 5000000) throw Error("Use at most 5 million CSV characters.");
+  const [head, ...data] = readTable(source.trim(), ",", maxRows + 1);
+  const names = head.map((x) => x.trim().toLowerCase().replace(/[\s_]/g, ""));
+  const relevant = names
+    .filter((x) => ["adjclose", "adjustedclose", "date", "close"].includes(x))
+    .map((x) => (x === "adjustedclose" ? "adjclose" : x));
+  if (new Set(relevant).size !== relevant.length) throw Error("Ambiguous date or close columns.");
+  const di = names.indexOf("date");
+  const pi = names.includes("adjclose")
+    ? names.indexOf("adjclose")
+    : names.includes("adjustedclose")
+      ? names.indexOf("adjustedclose")
+      : names.indexOf("close");
+  if (di < 0 || pi < 0) throw Error("Expected Date and Close or Adj Close columns.");
+  const rows = data
+    .map((r, i) => {
+      const date = r[di].trim(),
+        d = new Date(date + "T12:00:00Z"),
+        price = Number(r[pi]);
+      if (
+        !/^\d{4}-\d\d-\d\d$/.test(date) ||
+        !Number.isFinite(+d) ||
+        d.toISOString().slice(0, 10) !== date ||
+        !/^[+]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(r[pi].trim()) ||
+        !Number.isFinite(price) ||
+        price <= 0
+      )
+        throw Error("Invalid date or price at row " + (i + 2) + ".");
+      return { date, price, raw: r[pi].trim() };
+    })
+    .sort((a, b) => a.date.localeCompare(b.date));
+  if (rows.some((r, i) => i > 0 && rows[i - 1].date === r.date))
+    throw Error("Duplicate dates found.");
   return rows;
 }
-function quantile(sorted,p) {
-  const pos=(sorted.length-1)*p, low=Math.floor(pos);
-  return sorted[low]+(sorted[Math.ceil(pos)]-sorted[low])*(pos-low);
+function quantile(sorted, p) {
+  const pos = (sorted.length - 1) * p,
+    low = Math.floor(pos);
+  return sorted[low] + (sorted[Math.ceil(pos)] - sorted[low]) * (pos - low);
 }
-function analyze(rows,h) {
-  if(!Number.isInteger(h) || h<1 || h>252 || rows.length<=h) throw Error("Use a horizon of 1–252 with more rows than the horizon.");
-  let peak=0, worst=0, high=0, low=0;
-  function change(end,start) {
-    const value=end/start-1;
-    if (!Number.isFinite(value*100)) throw Error("Price range is too wide for reliable percentages.");
+function analyze(rows, h) {
+  if (!Number.isInteger(h) || h < 1 || h > 252 || rows.length <= h)
+    throw Error("Use a horizon of 1–252 with more rows than the horizon.");
+  let peak = 0,
+    worst = 0,
+    high = 0,
+    low = 0;
+  function change(end, start) {
+    const value = end / start - 1;
+    if (!Number.isFinite(value * 100))
+      throw Error("Price range is too wide for reliable percentages.");
     return value;
   }
-  const returns=[], averages=[];
-  for(let i=0;i<rows.length;i++) {
-    const p=rows[i].price;
-    if(p>=rows[peak].price) peak=i;
-    const drawdown=change(p,rows[peak].price);
-    if(drawdown<worst) {worst=drawdown;high=peak;low=i;}
-    if(i>=h) returns.push(change(p,rows[i-h].price));
-    averages.push(i<19 ? null : rows.slice(i-19,i+1).reduce((s,r,n)=>s+(r.price-s)/(n+1),0));
-  }
-  returns.sort((a,b)=>a-b);
-  const recovery=worst===0 ? -1 : rows.findIndex((r,i)=>i>low && r.price>=rows[high].price);
-  const episode=worst===0 ? null : {
-    peak:rows[high].date,trough:rows[low].date,declineSessions:low-high,
-    recovered:recovery<0?null:rows[recovery].date,
-    recoverySessions:recovery<0?null:recovery-low,
-    observedSessionsSincePeak:(recovery<0?rows.length-1:recovery)-high
-  };
-  return {first:rows[0].date,last:rows.at(-1).date,rows:rows.length,horizon:h,windows:returns.length,
-    episode,totalReturn:change(rows.at(-1).price,rows[0].price),maxDrawdown:worst,p10:quantile(returns,.1),
-    median:quantile(returns,.5),p90:quantile(returns,.9),positiveShare:returns.filter(x=>x>0).length/returns.length,averages};
-}
-let report=null, series=[];
-function chart() {
-  const canvas=$("plot"), width=Math.max(100,canvas.clientWidth), height=220, scale=window.devicePixelRatio || 1;
-  canvas.width=Math.round(width*scale); canvas.height=Math.round(height*scale);
-  const ctx=canvas.getContext("2d"); ctx.scale(scale,scale);
-  if(!report) return;
-  const prices=series.map(x=>x.price), min=prices.reduce((a,b)=>Math.min(a,b),Infinity), max=prices.reduce((a,b)=>Math.max(a,b),-Infinity);
-  const left=62, right=width-12, top=18, bottom=178;
-  const y=v=>max===min?(top+bottom)/2:bottom-(v-min)/(max-min)*(bottom-top);
-  if(report.episode) {
-    const x=date=>left+(right-left)*series.findIndex(r=>r.date===date)/(series.length-1);
-    const start=x(report.episode.peak), trough=x(report.episode.trough);
-    ctx.fillStyle="#fae3dd"; ctx.fillRect(start,top,trough-start,bottom-top);
-    ctx.fillStyle="#deefe7"; ctx.fillRect(trough,top,(report.episode.recovered?x(report.episode.recovered):right)-trough,bottom-top);
-  }
-  ctx.font="12px system-ui"; ctx.fillStyle="#415043";
-  for(const v of max===min?[max]:[min,min+(max-min)/2,max]) {
-    const yy=y(v); ctx.fillText(v.toFixed(2),0,yy+4); ctx.strokeStyle="#d7ddd5";
-    ctx.beginPath(); ctx.moveTo(left,yy); ctx.lineTo(right,yy); ctx.stroke();
-  }
-  for(const [values,color] of [[prices,"#385e30"],[report.averages,"#a64b16"]]) {
-    ctx.beginPath(); ctx.strokeStyle=color; ctx.lineWidth=2; let started=false;
-    values.forEach((v,i)=>{ if(v===null) return; const x=left+(right-left)*i/(values.length-1);
-      if(started) ctx.lineTo(x,y(v)); else {ctx.moveTo(x,y(v)); started=true;} }); ctx.stroke();
-  }
-  ctx.fillText(report.first,left,207); ctx.textAlign="right"; ctx.fillText(report.last,right,207);
-}
-function invalidate() { report=null; series=[]; $("stats").replaceChildren(); $("note").textContent=""; $("save").disabled=true; chart(); statusMessage(""); }
-function run() {
-  invalidate();
-  try {
-    series=priceSeries($("source").value); report=analyze(series,Number($("horizon").value)); chart();
-    for(const [name,key] of [["Period return","totalReturn"],["Maximum drawdown","maxDrawdown"],["10th percentile","p10"],["Median holding return","median"],["90th percentile","p90"],["Positive windows","positiveShare"]]) {
-      const row=$("stats").insertRow(); row.insertCell().textContent=name; row.insertCell().textContent=(report[key]*100).toFixed(2)+"%";
+  const returns = [],
+    averages = [];
+  for (let i = 0; i < rows.length; i++) {
+    const p = rows[i].price;
+    if (p >= rows[peak].price) peak = i;
+    const drawdown = change(p, rows[peak].price);
+    if (drawdown < worst) {
+      worst = drawdown;
+      high = peak;
+      low = i;
     }
-    const ep=report.episode;
-    if(ep) {
-      const details=[["Peak → trough · 峰谷",ep.peak+" → "+ep.trough+" ("+ep.declineSessions+" sessions)"],
-        ["Back to peak · 收复前高",ep.recovered?ep.recovered+" (+"+ep.recoverySessions+" sessions from trough)":"Not observed · 样本内未收复"]];
-      for(const [name,value] of details) {
-        const row=$("stats").insertRow();row.insertCell().textContent=name;row.insertCell().textContent=value;
+    if (i >= h) returns.push(change(p, rows[i - h].price));
+    averages.push(
+      i < 19 ? null : rows.slice(i - 19, i + 1).reduce((s, r, n) => s + (r.price - s) / (n + 1), 0),
+    );
+  }
+  returns.sort((a, b) => a - b);
+  const recovery =
+    worst === 0 ? -1 : rows.findIndex((r, i) => i > low && r.price >= rows[high].price);
+  const episode =
+    worst === 0
+      ? null
+      : {
+          peak: rows[high].date,
+          trough: rows[low].date,
+          declineSessions: low - high,
+          recovered: recovery < 0 ? null : rows[recovery].date,
+          recoverySessions: recovery < 0 ? null : recovery - low,
+          observedSessionsSincePeak: (recovery < 0 ? rows.length - 1 : recovery) - high,
+        };
+  return {
+    first: rows[0].date,
+    last: rows.at(-1).date,
+    rows: rows.length,
+    horizon: h,
+    windows: returns.length,
+    episode,
+    totalReturn: change(rows.at(-1).price, rows[0].price),
+    maxDrawdown: worst,
+    p10: quantile(returns, 0.1),
+    median: quantile(returns, 0.5),
+    p90: quantile(returns, 0.9),
+    positiveShare: returns.filter((x) => x > 0).length / returns.length,
+    averages,
+  };
+}
+
+function priceSeries(source) {
+  return priceFields(source).map(({ date, price }) => ({ date, price }));
+}
+if (typeof module === "object" && module.exports)
+  module.exports = { readTable, priceFields, priceSeries, quantile, analyze };
+
+"use strict";
+
+// Prices use integral trillionths. All comparisons that determine an answer
+// use BigInt ratios. Decimal conversion happens only for display and plots.
+function createBounds(H) {
+  const SCALE = 1000000000000n,
+    BP = 10000n,
+    MAX_CAP = 9900,
+    MAX_GAP = 96,
+    MAX_ROWS = 16000,
+    MAX_BYTES = 5000000;
+  const planSchema = "session-lens.plan.v1";
+  const Q = (n, d = 1n) => ({ n, d });
+  const one = Q(1n),
+    zero = Q(0n);
+  const mul = (a, b) => Q(a.n * b.n, a.d * b.d);
+  const div = (a, b) => Q(a.n * b.d, a.d * b.n);
+  const lt = (a, b) => a.n * b.d < b.n * a.d;
+  const eq = (a, b) => a.n * b.d === b.n * a.d;
+  const max = (a, b) => (lt(a, b) ? b : a),
+    min = (a, b) => (lt(a, b) ? a : b);
+  const clamp = (x, l, u) => max(l, min(x, u));
+  const complement = (a) => Q(a.d - a.n, a.d);
+  const scaleDown = (price) => Q(price.n, price.d * SCALE);
+  function gcd(a, b) {
+    while (b) [a, b] = [b, a % b];
+    return a;
+  }
+  function fraction(v) {
+    const s = gcd(v.n, v.d);
+    return (v.n / s).toString() + "/" + (v.d / s).toString();
+  }
+  // Long exponents can exceed Number's range on both sides of a quotient.
+  // Keep only the leading digits for this approximate chart conversion.
+  function chartValue(q) {
+    const a = q.n.toString(),
+      b = q.d.toString();
+    return (
+      (Number(a.slice(0, 15)) / Number(b.slice(0, 15))) *
+      10 ** (Math.max(0, a.length - 15) - Math.max(0, b.length - 15))
+    );
+  }
+  function formatted(q, digits = 2, percent = false) {
+    if (!Number.isInteger(digits) || digits < 0 || digits > 16) throw Error("Invalid decimal places");
+    const scale = 10n ** BigInt(digits),
+      v = (q.n * (percent ? 100n : 1n) * scale * 2n + q.d) / (2n * q.d);
+    const parts = digits
+      ? (v / scale).toString() + "." + (v % scale).toString().padStart(digits, "0")
+      : String(v);
+    return parts + (percent ? "%" : "");
+  }
+  // Never print 100.00% for a loss that is strictly below 100%.
+  // Near a decision threshold, increase precision before using an inequality.
+  function pct(q, target = null) {
+    if (eq(q, zero)) return "0.00%";
+    if (eq(q, one)) return "100.00%";
+    const threshold = target === null ? null : Q(BigInt(target), BP);
+    for (const digits of [2, 4, 6, 8]) {
+      const text = formatted(q, digits, true);
+      if (text === formatted(one, digits, true) || text === formatted(zero, digits, true)) continue;
+      if (!threshold || eq(q, threshold) || text !== formatted(threshold, digits, true)) return text;
+    }
+    if (formatted(q, 8, true) === formatted(zero, 8, true)) return "<0.00000001%";
+    if (formatted(q, 8, true) === formatted(one, 8, true)) return ">99.99999999%";
+    return (lt(q, threshold) ? "<" : ">") + formatted(threshold, 2, true);
+  }
+  const fmtBps = (n) => (n === null ? null : (n / 100).toFixed(2) + "%");
+  function fail(code, en, zh) {
+    throw Object.assign(Error(en), { zh, code });
+  }
+  function check(ok, code, en, zh) {
+    if (!ok) fail(code, en, zh);
+  }
+  function price(raw) {
+    const bad = () =>
+      fail(
+        "precision",
+        "Gap analysis needs prices from 10⁻¹² through 10¹² with at most 12 decimal places.",
+        "缺口分析需使用 10⁻¹² 至 10¹² 之间的价格，最多 12 位小数。",
+      );
+    if (typeof raw !== "string" || raw.length > 96) bad();
+    const m = /^\+?(\d*)(?:\.(\d*))?(?:e([+-]?\d{1,3}))?$/i.exec(raw);
+    if (!m) bad();
+    let digits = m[1] + (m[2] || "");
+    let power = 12 + Number(m[3] || 0) - (m[2] || "").length;
+    digits = digits.replace(/^0+/, "");
+    if (!digits) bad();
+    while (digits.endsWith("0")) {
+      digits = digits.slice(0, -1);
+      power++;
+    }
+    if (power < 0 || power + digits.length > 25) bad();
+    const value = BigInt(digits) * 10n ** BigInt(power);
+    if (value > SCALE * SCALE) bad();
+    return Q(value);
+  }
+  function bps(text, cap = false) {
+    const s = String(text).trim();
+    const invalid = () =>
+      fail(
+        "percent",
+        cap ? "Use 0–99 percent in steps of 0.01." : "Use a threshold from 0.01 to 100 percent.",
+        cap ? "单日波动上限须为 0–99%，最多两位小数。" : "回撤阈值须为 0.01–100%，最多两位小数。",
+      );
+    if (!/^\d{1,3}(?:\.\d{1,2})?$/.test(s)) invalid();
+    const [a, b = ""] = s.split(".");
+    const value = Number(a) * 100 + Number(b.padEnd(2, "0"));
+    if (cap ? value > MAX_CAP : value < 1 || value > 10000) invalid();
+    return value;
+  }
+  function validDate(x) {
+    if (typeof x !== "string" || !/^\d{4}-\d\d-\d\d$/.test(x) || x < "0001-01-01") return false;
+    const value = new Date(x + "T00:00:00Z");
+    return Number.isFinite(+value) && value.toISOString().slice(0, 10) === x;
+  }
+  function size(input) {
+    check(
+      typeof input === "string" &&
+        input.length <= MAX_BYTES &&
+        new TextEncoder().encode(input).length <= MAX_BYTES,
+      "size",
+      "Use a UTF-8 file up to 5 MB.",
+      "请使用不超过 5 MB 的 UTF-8 文件。",
+    );
+  }
+  function ordered(values) {
+    return Array.isArray(values) && values.every((d, i) => validDate(d) && (!i || values[i - 1] < d));
+  }
+  function document(raw) {
+    const bad = () =>
+      fail(
+        "plan",
+        "Use a Session Lens v1 plan with distinct fields.",
+        "请使用字段不重复的 Session Lens v1 日期计划。",
+      );
+    let value;
+    try {
+      value = JSON.parse(raw);
+    } catch {
+      bad();
+    }
+    // A v1 plan has one flat object with six keys and two arrays of strings.
+    let members = 0;
+    for (const m of raw.matchAll(/"(?:[^"\\]|\\.)*"\s*:?/g)) {
+      if (m[0].endsWith(":") && ++members > 6) bad();
+    }
+    if (
+      !value ||
+      typeof value !== "object" ||
+      Array.isArray(value) ||
+      Object.keys(value).length !== 6 ||
+      members !== 6 ||
+      value.schema !== planSchema
+    )
+      bad();
+    const { start, end, expected, observed, window } = value;
+    if (
+      !validDate(start) ||
+      !validDate(end) ||
+      start > end ||
+      !Number.isInteger(window) ||
+      window < 2 ||
+      window > 1000000 ||
+      !ordered(expected) ||
+      !ordered(observed) ||
+      [expected, observed].some((v) => v.length && (v[0] < start || v.at(-1) > end))
+    )
+      bad();
+    return value;
+  }
+  function readPlan(source, dates, lookback) {
+    size(source);
+    const raw = source.trim();
+    const json = raw.startsWith("{");
+    if (json) {
+      const plan = document(raw);
+      check(
+        lookback === undefined || lookback === plan.window,
+        "window",
+        "The window differs from the saved plan.",
+        "窗口长度与已有日期计划不一致。",
+      );
+      const selected = dates.filter((d) => d >= plan.start && d <= plan.end);
+      check(
+        selected.length === plan.observed.length && selected.every((d, i) => d === plan.observed[i]),
+        "stale",
+        "These CSV dates no longer match the plan. Rebuild it from the same extract.",
+        "CSV 日期和计划不符，请用这份价格表重新生成计划。",
+      );
+      return plan;
+    }
+    const window = lookback === undefined ? 2 : lookback;
+    let rows;
+    try {
+      rows = H.readTable(raw, ",", MAX_ROWS + 1);
+    } catch {
+      rows = [];
+    }
+    const [head, ...rest] = rows,
+      expected = rest.map((r) => r[0].trim());
+    check(
+      head?.length === 1 &&
+        head[0].trim().toLowerCase() === "date" &&
+        ordered(expected) &&
+        expected.length >= 2,
+      "dates",
+      "Use a Session Lens plan or an ascending one-column CSV headed date.",
+      "请用 Session Lens 日期计划，或仅含 date 一列且日期严格递增的 CSV。",
+    );
+    check(
+      Number.isInteger(window) && window >= 2 && window <= 1000000,
+      "window",
+      "Use a window of 2–1,000,000 sessions.",
+      "回看窗口须为 2–1,000,000 个交易日。",
+    );
+    const start = expected[0],
+      end = expected.at(-1);
+    return {
+      schema: planSchema,
+      start,
+      end,
+      window,
+      expected,
+      observed: dates.filter((d) => d >= start && d <= end),
+    };
+  }
+  function coverage(rows, window) {
+    let consecutive = 0,
+      eligible = 0,
+      historyOnly = 0,
+      targetOnly = 0,
+      both = 0;
+    for (const [i, r] of rows.entries()) {
+      if (i >= window) {
+        const history = consecutive < window;
+        if (!r.close && history) both++;
+        else if (!r.close) targetOnly++;
+        else if (history) historyOnly++;
+        else eligible++;
+      }
+      consecutive = r.close ? consecutive + 1 : 0;
+    }
+    return {
+      window,
+      planned: Math.max(0, rows.length - window),
+      eligible,
+      targetOnly,
+      historyOnly,
+      both,
+    };
+  }
+  function prepare(csv, schedule, lookback) {
+    size(csv);
+    let fields;
+    try {
+      fields = H.priceFields(csv, MAX_ROWS);
+    } catch {
+      fail(
+        "csv",
+        "Use a valid price CSV with unique Date and Close or Adj Close columns, up to 16,000 rows.",
+        "请提供最多 16,000 行的有效价格表，日期不能重复，使用 Date 和 Close 或 Adj Close 列。",
+      );
+    }
+    check(
+      fields.length <= MAX_ROWS && fields.every((r) => validDate(r.date)),
+      "rows",
+      "Use at most 16,000 dated prices.",
+      "请使用有效日期，价格最多 16,000 行。",
+    );
+    const dates = fields.map((r) => r.date);
+    const plan = readPlan(schedule, dates, lookback);
+    check(
+      plan.expected.length >= 2 && plan.expected.length <= MAX_ROWS,
+      "expected",
+      "Choose 2–16,000 expected sessions.",
+      "请选择 2–16,000 个应有交易日。",
+    );
+    const byDate = new Map(fields.map((r) => [r.date, r]));
+    const rows = [],
+      gaps = [],
+      known = [];
+    let gap = null,
+      missing = 0,
+      longest = 0;
+    for (const [i, date] of plan.expected.entries()) {
+      const entry = byDate.get(date);
+      if (!entry) {
+        if (!gap) {
+          gap = { index: gaps.length, start: i, end: i };
+          gaps.push(gap);
+        }
+        gap.end = i;
+        missing++;
+        longest = Math.max(longest, gap.end - gap.start + 1);
+      } else {
+        gap = null;
+        known.push(i);
+      }
+      rows.push({ date, close: entry ? price(entry.raw) : null, gap: gap?.index ?? null });
+    }
+    check(
+      known.length,
+      "empty",
+      "At least one scheduled close must be observed.",
+      "应有交易日中至少需要一个已知价格。",
+    );
+    check(
+      longest <= MAX_GAP,
+      "gap",
+      "Use an interval with at most 96 consecutive missing sessions.",
+      "请选择连续缺失不超过 96 个交易日的区间。",
+    );
+    const skipOutside = fields.length - plan.observed.length;
+    const unexpected = plan.observed.length - known.length;
+    const folds = coverage(rows, plan.window);
+    const observed = episode(rows.map((r) => r.close));
+    return { plan, rows, gaps, known, missing, longest, skipOutside, unexpected, folds, observed };
+  }
+  function episode(values) {
+    let hi = -1,
+      peak = null,
+      trough = null,
+      ratio = one;
+    for (const [i, value] of values.entries()) {
+      if (!value) continue;
+      if (hi === -1 || !lt(value, values[hi])) hi = i;
+      else {
+        const r = div(value, values[hi]);
+        if (lt(r, ratio)) {
+          ratio = r;
+          peak = hi;
+          trough = i;
+        }
       }
     }
-    $("note").textContent=(ep?"Rose marks the decline. Green follows the trough up to recovery or the last observation. ":"No drawdown in this sample. ")+report.windows+" overlapping historical windows of "+report.horizon+" rows. Percentiles describe this sample and do not estimate a future probability.";
-    $("save").disabled=false; statusMessage(report.rows+" price observations · "+report.first+" to "+report.last);
-  } catch(e) { statusMessage(e.message,true); }
+    return { loss: complement(ratio), peak, trough };
+  }
+
+  function powers(cap, n) {
+    const down = [one],
+      up = [one],
+      low = Q(BP - BigInt(cap), BP),
+      high = Q(BP + BigInt(cap), BP);
+    for (let i = 1; i <= n; i++) {
+      down.push(mul(down[i - 1], low));
+      up.push(mul(up[i - 1], high));
+    }
+    return { down, up };
+  }
+  function violation(input, p) {
+    const { known, rows } = input;
+    for (let j = 1; j < known.length; j++) {
+      const a = known[j - 1],
+        b = known[j],
+        left = rows[a].close,
+        right = rows[b].close;
+      if (lt(right, mul(left, p.down[b - a]))) return { a, b, direction: "down" };
+      if (lt(mul(left, p.up[b - a]), right)) return { a, b, direction: "up" };
+    }
+    return null;
+  }
+  // Intersect reachability from the two nearest fixed observations.
+  // At an open end only the side with an anchor contributes.
+  function intervals(input, p) {
+    const { rows, gaps } = input;
+    const low = rows.map((r) => r.close),
+      high = low.slice();
+    for (const gap of gaps) {
+      const a = gap.start - 1,
+        b = gap.end + 1;
+      for (let i = gap.start; i <= gap.end; i++) {
+        if (a >= 0) {
+          low[i] = mul(rows[a].close, p.down[i - a]);
+          high[i] = mul(rows[a].close, p.up[i - a]);
+        }
+        if (b < rows.length) {
+          const floor = div(rows[b].close, p.up[b - i]);
+          const ceil = div(rows[b].close, p.down[b - i]);
+          low[i] = a < 0 ? floor : max(low[i], floor);
+          high[i] = a < 0 ? ceil : min(high[i], ceil);
+        }
+      }
+    }
+    return { low, high };
+  }
+  // For i < j, the smallest possible trough/peak ratio is
+  // max(low[j]/high[i], down^(j-i)). Taking unrelated pointwise
+  // extremes would allow a physically impossible one-session jump.
+  function worst(input, bands, p, skip = null) {
+    const { low, high } = bands;
+    let next = 0,
+      highest = -1,
+      ratio = one,
+      peak = null,
+      trough = null;
+    function consider(i, j, r) {
+      if (lt(r, ratio) || (eq(r, ratio) && j === trough && i > peak)) {
+        ratio = r;
+        peak = i;
+        trough = j;
+      }
+    }
+    for (let j = 1; j < high.length; j++) {
+      if (skip && j >= skip.start && j <= skip.end) continue;
+      // high[i] / down^i and low[j] / down^j are nondecreasing.
+      // A measured anchor between indices makes the drop constraint redundant.
+      while (next < j) {
+        if (skip && next === skip.start) {
+          next = skip.end + 1;
+          continue;
+        }
+        const sameGap = input.rows[j].gap !== null && input.rows[j].gap === input.rows[next].gap;
+        if (sameGap && lt(low[j], mul(high[next], p.down[j - next]))) break;
+        if (highest < 0 || !lt(high[next], high[highest])) highest = next;
+        next++;
+      }
+      // Left of the boundary use the highest peak. To its right,
+      // the earliest peak leaves the greatest number of downward steps.
+      if (highest >= 0) consider(highest, j, div(low[j], high[highest]));
+      if (next < j) consider(next, j, p.down[j - next]);
+    }
+    return { loss: complement(ratio), peak, trough };
+  }
+  function pairRange(input, bands, p, i, j) {
+    if (!Number.isInteger(i) || !Number.isInteger(j) || i < 0 || i >= j || j >= input.rows.length)
+      throw Error("Invalid date pair");
+    const { low, high } = bands;
+    let minRatio = div(low[j], high[i]),
+      maxRatio = div(high[j], low[i]);
+    if (input.rows[j].gap !== null && input.rows[j].gap === input.rows[i].gap) {
+      minRatio = max(minRatio, p.down[j - i]);
+      maxRatio = min(maxRatio, p.up[j - i]);
+    }
+    return { minRatio, maxRatio };
+  }
+  // A monotone completion in each gap realizes the observed maximum
+  // drawdown. Before the first observation use that same first value.
+  function calmPath(input, bands) {
+    let previous = input.rows[input.known[0]].close;
+    return input.rows.map((r, i) => {
+      previous = r.close || clamp(previous, bands.low[i], bands.high[i]);
+      return previous;
+    });
+  }
+  function adversePath(input, bands, p, calm, extreme) {
+    const result = calm.slice(),
+      { peak, trough } = extreme;
+    if (peak === null) return result;
+    const touched = new Set([input.rows[peak].gap, input.rows[trough].gap]);
+    // Only change missing runs that contain one of the two extremal dates.
+    // Each other run keeps the monotone completion.
+    for (const gap of input.gaps) {
+      if (!touched.has(gap.index)) continue;
+      for (let i = gap.start; i <= gap.end; i++) {
+        if (i <= peak) result[i] = bands.high[i];
+        else if (i === gap.start) result[i] = bands.low[i];
+        else result[i] = max(bands.low[i], mul(result[i - 1], p.down[1]));
+      }
+    }
+    return result;
+  }
+  function validatePath(input, p, path, expected) {
+    for (const [i, v] of path.entries()) {
+      if (v.n <= 0n || v.d <= 0n || (input.rows[i].close && !eq(v, input.rows[i].close)))
+        throw Error("Anchor check failed");
+      if (i && (lt(v, mul(path[i - 1], p.down[1])) || lt(mul(path[i - 1], p.up[1]), v)))
+        throw Error("Step check failed");
+    }
+    if (!eq(episode(path).loss, expected)) throw Error("Drawdown check failed");
+  }
+  const canReach = (loss, target) => !lt(loss, Q(BigInt(target), BP));
+  function verifyBps(n, cap) {
+    if (!Number.isInteger(n) || n < (cap ? 0 : 1) || n > (cap ? MAX_CAP : 10000))
+      fail("bps", "A percentage is outside the supported range.", "百分比超出取值范围。");
+  }
+  function scenario(input, cap = null, target = 2500) {
+    verifyBps(target, false);
+    const { observed, missing } = input;
+    const proven = canReach(observed.loss, target);
+    if (cap === null) {
+      const open = !!missing;
+      return {
+        cap,
+        target,
+        issue: null,
+        minimum: observed,
+        maximum: open ? null : observed,
+        status: proven ? "observed" : open && target < 10000 ? "possible" : "ruled-out",
+        open,
+        paths: null,
+        bands: null,
+      };
+    }
+    verifyBps(cap, true);
+    const p = powers(cap, input.longest + 1);
+    const issue = violation(input, p);
+    if (issue)
+      return {
+        cap,
+        target,
+        issue,
+        minimum: null,
+        maximum: null,
+        status: "inconsistent",
+        open: false,
+        paths: null,
+        bands: null,
+      };
+    const bands = intervals(input, p);
+    const maximum = worst(input, bands, p);
+    const calm = calmPath(input, bands);
+    const adverse = adversePath(input, bands, p, calm, maximum);
+    validatePath(input, p, calm, observed.loss);
+    validatePath(input, p, adverse, maximum.loss);
+    return {
+      cap,
+      target,
+      issue: null,
+      minimum: observed,
+      maximum,
+      open: false,
+      status: proven ? "observed" : canReach(maximum.loss, target) ? "possible" : "ruled-out",
+      paths: { calm, adverse },
+      bands,
+    };
+  }
+  function firstTrue(check, lo = 0) {
+    let hi = MAX_CAP + 1;
+    while (lo < hi) {
+      const mid = Math.floor((lo + hi) / 2);
+      if (check(mid)) hi = mid;
+      else lo = mid + 1;
+    }
+    return lo === MAX_CAP + 1 ? null : lo;
+  }
+  function cutoffs(input, target = 2500) {
+    verifyBps(target, false);
+    const powersFor = (n) => powers(n, input.longest + 1);
+    const fits = firstTrue((cap) => !violation(input, powersFor(cap)));
+    if (fits === null || target === 10000) return { fits, allows: null };
+    if (canReach(input.observed.loss, target)) return { fits, allows: fits };
+    if (!input.missing) return { fits, allows: null };
+    const allows = firstTrue((cap) => {
+      const p = powersFor(cap);
+      return canReach(worst(input, intervals(input, p), p).loss, target);
+    }, fits);
+    return { fits, allows };
+  }
+  function counts(input, result, limits = cutoffs(input, result.target)) {
+    const { observed, missing, known, rows, gaps, longest, unexpected, skipOutside, folds } = input;
+    const { minimum, maximum, cap, target, status, open } = result;
+    return {
+      schema: "close-price-lab/bounds-v1",
+      expected: rows.length,
+      measured: known.length,
+      missing,
+      gaps: gaps.length,
+      longest,
+      unexpected,
+      outside: skipOutside,
+      folds: { ...folds },
+      capBps: cap,
+      targetBps: target,
+      status,
+      observedLoss: fraction(observed.loss),
+      minimumLoss: minimum ? fraction(minimum.loss) : null,
+      maximumLoss: maximum ? fraction(maximum.loss) : null,
+      unattainedSupremum: open ? "1/1" : null,
+      firstFeasibleBps: limits.fits,
+      firstTargetBps: limits.allows,
+    };
+  }
+  function proof(input, result, limits) {
+    const { rows } = input;
+    function episodeDates(x) {
+      return x && x.peak !== null ? { peak: rows[x.peak].date, trough: rows[x.trough].date } : null;
+    }
+    const serialize = (x) => (x ? fraction(scaleDown(x)) : null);
+    const { issue, paths, bands } = result;
+    return {
+      schema: "close-price-lab/scenarios-v1",
+      summary: counts(input, result, limits),
+      observedEpisode: episodeDates(input.observed),
+      maxEpisode: episodeDates(result.maximum),
+      inconsistency: issue
+        ? { from: rows[issue.a].date, to: rows[issue.b].date, direction: issue.direction }
+        : null,
+      priceUnits: "rational",
+      syntheticFields: ["low", "high", "minimumPath", "maximumPath"],
+      rows: rows.map((r, i) => ({
+        date: r.date,
+        observed: serialize(r.close),
+        low: serialize(bands?.low[i]),
+        high: serialize(bands?.high[i]),
+        minimumPath: serialize(paths?.calm[i]),
+        maximumPath: serialize(paths?.adverse[i]),
+      })),
+    };
+  }
+  function holdingRange(input, result, i, j) {
+    if (!result.bands)
+      fail(
+        "unavailable",
+        "Choose a feasible step limit first.",
+        "请先设置与现有价格一致的波动上限。",
+      );
+    const data = pairRange(input, result.bands, powers(result.cap, input.longest + 1), i, j);
+    return { minimumRatio: fraction(data.minRatio), maximumRatio: fraction(data.maxRatio) };
+  }
+  // Inspect a single missing date without filling the series. Partition its
+  // reachable closes by the answer after that ONE value becomes known.
+  function inspect(input, result, index) {
+    check(
+      result.bands,
+      "unavailable",
+      "Choose a compatible daily limit first.",
+      "请先设置与已知价格相容的波动上限。",
+    );
+    check(
+      Number.isInteger(index) && index >= 0 && index < input.rows.length && !input.rows[index].close,
+      "inspect",
+      "Choose a missing expected date.",
+      "请选择一个缺少收盘价的应有交易日。",
+    );
+    const { low, high } = result.bands,
+      L = low[index],
+      U = high[index];
+    const full = (status) => ({
+      index,
+      parts: [{ from: L, to: U, includeFrom: true, includeTo: true, status }],
+    });
+    if (result.status !== "possible") return full(result.status);
+    const gap = input.gaps[input.rows[index].gap],
+      p = powers(result.cap, input.longest + 1);
+    const ratio = Q(BP - BigInt(result.target), BP);
+    const known = [],
+      potential = [];
+    function add(collection, left, right) {
+      const a = max(L, left),
+        b = min(U, right);
+      if (!lt(b, a)) collection.push([a, b]);
+    }
+    let earlier = null,
+      later = null,
+      earlierKnown = null,
+      laterKnown = null;
+    for (let i = 0; i < gap.start; i++) {
+      earlier = earlier ? max(earlier, high[i]) : high[i];
+      const close = input.rows[i].close;
+      if (close) earlierKnown = earlierKnown ? max(earlierKnown, close) : close;
+    }
+    for (let j = gap.end + 1; j < input.rows.length; j++) {
+      later = later ? min(later, low[j]) : low[j];
+      const close = input.rows[j].close;
+      if (close) laterKnown = laterKnown ? min(laterKnown, close) : close;
+    }
+    // A new fixed price can prove the threshold either as a trough or a peak.
+    if (earlierKnown) add(known, L, mul(earlierKnown, ratio));
+    if (laterKnown) add(known, div(laterKnown, ratio), U);
+    // All dates outside this run retain their original feasible intervals.
+    const other = worst(input, result.bands, p, gap);
+    if (canReach(other.loss, result.target)) add(potential, L, U);
+    else {
+      const alpha = [],
+        beta = [];
+      for (let k = gap.start; k <= gap.end; k++) {
+        const a = k < index ? div(one, p.up[index - k]) : p.down[k - index];
+        const b = k < index ? div(one, p.down[index - k]) : p.up[k - index];
+        alpha.push(a);
+        beta.push(b);
+        // After a price x is fixed here, the interval at k becomes
+        // [max(low[k], a*x), min(high[k], b*x)].
+        if (earlier && !lt(mul(ratio, earlier), low[k]))
+          add(potential, L, div(mul(ratio, earlier), a));
+        if (later && !lt(mul(ratio, high[k]), later)) add(potential, div(later, mul(ratio, b)), U);
+      }
+      for (let i = gap.start; i < gap.end; i++)
+        for (let j = i + 1; j <= gap.end; j++) {
+          if (lt(ratio, p.down[j - i]) || lt(mul(ratio, high[i]), low[j])) continue;
+          const a = alpha[j - gap.start],
+            b = beta[i - gap.start];
+          if (lt(mul(ratio, b), a)) continue;
+          add(potential, div(low[j], mul(ratio, b)), div(mul(ratio, high[i]), a));
+        }
+    }
+    const order = (a, b) => (lt(a, b) ? -1 : lt(b, a) ? 1 : 0);
+    function union(intervals) {
+      const out = [];
+      for (const [a, b] of intervals.sort((x, y) => order(x[0], y[0]))) {
+        const last = out.at(-1);
+        if (!last || lt(last[1], a)) out.push([a, b]);
+        else last[1] = max(last[1], b);
+      }
+      return out;
+    }
+    const certain = union(known),
+      possible = union(potential);
+    const cuts = [L, U, ...certain.flat(), ...possible.flat()]
+      .sort(order)
+      .filter((v, i, all) => !i || !eq(v, all[i - 1]));
+    const parts = [];
+    function cursor(ranges) {
+      let next = 0;
+      return (x, y) => {
+        while (next < ranges.length && lt(ranges[next][1], y)) next++;
+        return next < ranges.length && !lt(x, ranges[next][0]);
+      };
+    }
+    const confirmed = cursor(certain),
+      attainable = cursor(possible);
+    function piece(from, to, closed) {
+      const yes = confirmed(from, to),
+        maybe = attainable(from, to);
+      if (yes && !maybe) throw Error("Inspection coverage check failed");
+      const status = yes ? "observed" : maybe ? "possible" : "ruled-out";
+      const previous = parts.at(-1);
+      if (previous?.status === status) {
+        previous.to = to;
+        previous.includeTo = closed;
+      } else parts.push({ from, to, includeFrom: closed, includeTo: closed, status });
+    }
+    // Test each endpoint separately so exact ties are never rounded away.
+    for (const [i, q] of cuts.entries()) {
+      if (i) piece(cuts[i - 1], q, false);
+      piece(q, q, true);
+    }
+    return { index, parts };
+  }
+  function probePart(inspection, raw) {
+    const q = price(String(raw).trim());
+    for (const p of inspection.parts) {
+      if (
+        (lt(p.from, q) || (p.includeFrom && eq(q, p.from))) &&
+        (lt(q, p.to) || (p.includeTo && eq(q, p.to)))
+      )
+        return p;
+    }
+    return null;
+  }
+  function probe(inspection, raw) {
+    return probePart(inspection, raw)?.status ?? "inconsistent";
+  }
+  function inspectionReport(input, result, inspection) {
+    return {
+      schema: "close-price-lab/inspection-v1",
+      date: input.rows[inspection.index].date,
+      capBps: result.cap,
+      targetBps: result.target,
+      parts: inspection.parts.map(({ from, to, ...fields }) => ({
+        from: fraction(scaleDown(from)),
+        to: fraction(scaleDown(to)),
+        ...fields,
+      })),
+    };
+  }
+  return {
+    inspect,
+    probe,
+    probePart,
+    inspectionReport,
+    MAX_CAP,
+    MAX_GAP,
+    MAX_ROWS,
+    MAX_BYTES,
+    planSchema,
+    prepare,
+    scenario,
+    cutoffs,
+    counts,
+    proof,
+    holdingRange,
+    pct,
+    bps,
+    fmtBps,
+    fraction,
+    formatted,
+    chartValue,
+    scaleDown,
+    episode,
+  };
+}
+if (typeof module === "object" && module.exports)
+  module.exports = createBounds(require("./history.js"));
+
+const B=createBounds({readTable,priceFields});
+const examples = {"missing-early-close.csv":"date,close\n2026-12-21,100\n2026-12-22,102\n2026-12-23,104\n2026-12-28,106\n2026-12-29,108\n2026-12-30,110\n","complete.csv":"date,close\n2026-12-21,100\n2026-12-22,102\n2026-12-23,104\n2026-12-24,78\n2026-12-28,106\n2026-12-29,108\n2026-12-30,110\n","plan.json":"{\n  \"schema\": \"session-lens.plan.v1\",\n  \"start\": \"2026-12-21\",\n  \"end\": \"2026-12-30\",\n  \"window\": 2,\n  \"expected\": [\n    \"2026-12-21\",\n    \"2026-12-22\",\n    \"2026-12-23\",\n    \"2026-12-24\",\n    \"2026-12-28\",\n    \"2026-12-29\",\n    \"2026-12-30\"\n  ],\n  \"observed\": [\n    \"2026-12-21\",\n    \"2026-12-22\",\n    \"2026-12-23\",\n    \"2026-12-28\",\n    \"2026-12-29\",\n    \"2026-12-30\"\n  ]\n}\n","dates.csv":"date\n2026-12-21\n2026-12-22\n2026-12-23\n2026-12-24\n2026-12-28\n2026-12-29\n2026-12-30\n","two-missing.csv":"date,close\n2026-12-21,100\n2026-12-24,100\n","four-dates.csv":"date\n2026-12-21\n2026-12-22\n2026-12-23\n2026-12-24\n","five-dates.csv":"date\n2026-01-05\n2026-01-06\n2026-01-07\n2026-01-08\n2026-01-09\n","three-missing.csv":"date,close\n2026-01-05,100\n2026-01-09,100\n"};
+// Only label formatting, pixel positions and the legacy history view use floats.
+function surface(node) {
+  const w = node.clientWidth,
+    h = node.clientHeight;
+  if (!w || !h) return null;
+  const scale = Math.max(1, Math.min(3, window.devicePixelRatio || 1));
+  node.width = Math.round(w * scale);
+  node.height = Math.round(h * scale);
+  const ctx = node.getContext("2d");
+  ctx.scale(scale, scale);
+  ctx.font = "12px system-ui, sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.lineJoin = "round";
+  return { w, h, ctx };
+}
+function axisNumber(number) {
+  const a = Math.abs(number);
+  if (a > 99999 || (a > 0 && a < 0.001)) return number.toExponential(1);
+  if (a > 0 && a < 1) return +number.toPrecision(3) + "";
+  return String(+number.toFixed(2));
+}
+function grid(surface, values, dates, { beforeGrid, short = false, afterGrid } = {}) {
+  const { ctx, w, h } = surface;
+  const n = dates.length;
+  let min = Infinity,
+    max = -Infinity;
+  for (const line of values)
+    for (const v of line)
+      if (v != null) {
+        min = Math.min(min, v);
+        max = Math.max(max, v);
+      }
+  if (!Number.isFinite(min)) {
+    min = 0;
+    max = 1;
+  }
+  const step = max === min ? 0 : (max - min) / 4;
+  const small = w < 450;
+  let ticks = [min];
+  if (step > 0 && Number.isFinite(step)) {
+    const unit = 10 ** Math.floor(Math.log10(step));
+    const stride = unit * [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].find((k) => k * unit >= step);
+    const initial = Math.ceil(min / stride - 1e-12) * stride;
+    ticks = Array.from({ length: 6 }, (_, idx) => initial + stride * idx).filter(
+      (v) => v >= min - step * 1e-6 && v <= max + step * 1e-6,
+    );
+    if (!ticks.length) ticks = [min, max];
+  }
+  let labels = ticks.map(axisNumber);
+  if (new Set(labels).size !== ticks.length) {
+    const unit = 10 ** Math.floor(Math.log10(step || 1));
+    labels = ticks.map((v) => axisNumber((v - min) / unit) + "×" + axisNumber(unit));
+    if (labels.some((s) => s.length > 9)) {
+      ticks = [min, max];
+      labels = [T("Low", "低"), T("High", "高")];
+    } else labels = labels.map((s) => "+" + s);
+  }
+  const left =
+      10 + Math.min(w * 0.21, Math.max(...labels.map((str) => ctx.measureText(str).width))) + 5,
+    right = w - (small ? 16 : 26);
+  const top = 29,
+    bottom = h - 49;
+  const x = (i) => left + ((right - left) * i) / (n - 1);
+  const y = (v) =>
+    min === max ? (top + bottom) / 2 : bottom - ((v - min) / (max - min)) * (bottom - top);
+  const axes = { x, y, top, bottom, left, right, ctx, w, h };
+  beforeGrid?.(axes);
+  ctx.textAlign = "left";
+  ctx.fillStyle = "#556961";
+  for (let i = 0; i < ticks.length; i++) {
+    const pos = y(ticks[i]);
+    ctx.strokeStyle = "#dce1d9";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(left - 4, pos + 0.5);
+    ctx.lineTo(right + 4, pos + 0.5);
+    ctx.stroke();
+    ctx.fillText(labels[i], 0, pos, left - 10);
+  }
+  ctx.textAlign = "center";
+  const showShort = short && dates[0].slice(0, 4) === dates.at(-1).slice(0, 4);
+  const maxLabels = Math.max(2, Math.floor((right - left) / (showShort ? 56 : 96)) + 1);
+  const count = n > maxLabels && showShort && small ? Math.min(3, maxLabels) : Math.min(n, maxLabels);
+  const useAll = count === n;
+  for (let k = 0; k < count; k++) {
+    const i = Math.round(((n - 1) * k) / (count - 1));
+    const label = showShort ? dates[i].slice(5).replace("-", "/") : dates[i];
+    const half = ctx.measureText(label).width / 2;
+    const pos = Math.min(w - half - 1, Math.max(half + 1, x(i)));
+    if (!useAll && k > 0 && k < count - 1 && w - x(i) < half * 3.2) continue;
+    ctx.fillStyle = "#506561";
+    ctx.fillText(label, pos, h - 11, Math.max(42, w / 2 - 10));
+  }
+  afterGrid?.(axes);
+  return axes;
+}
+function seriesLine(axes, points, color, { dash = [], width = 2.8, include = () => true } = {}) {
+  const { ctx, x, y } = axes;
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width;
+  ctx.lineCap = "round";
+  ctx.setLineDash(dash);
+  ctx.beginPath();
+  let active = false;
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1],
+      b = points[i];
+    if (a == null || b == null || !include(i)) {
+      active = false;
+      continue;
+    }
+    if (!active) ctx.moveTo(x(i - 1), y(a));
+    ctx.lineTo(x(i), y(b));
+    active = true;
+  }
+  ctx.stroke();
+  ctx.restore();
+}
+function mark(axes, i, v, color, { hollow = false, r = 4.4 } = {}) {
+  const { ctx, x, y } = axes;
+  ctx.fillStyle = hollow ? "#fffef9" : color;
+  ctx.strokeStyle = hollow ? color : "#fffef9";
+  ctx.lineWidth = r < 3 ? 0.7 : 2;
+  ctx.beginPath();
+  ctx.arc(x(i), y(v), r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+}
+function pointLabel(axes, i, v, str, color, under = false) {
+  const { ctx, x, y, w } = axes;
+  ctx.save();
+  ctx.fillStyle = color;
+  ctx.font = "600 12px system-ui, sans-serif";
+  const half = ctx.measureText(str).width / 2;
+  ctx.fillText(str, Math.max(half + 1, Math.min(w - half - 1, x(i))), y(v) + (under ? 18 : -17));
+  ctx.restore();
+}
+function drawGap() {
+  if (!input || showHistory) return;
+  const surf = surface($("chart"));
+  if (!surf) return;
+  const rows = input.rows;
+  const { peak, trough } = result?.maximum ?? {};
+  const important = [peak, trough].filter((i) => i != null && !rows[i].close);
+  const focus = important[0] ?? input.gaps[0]?.start;
+  const canZoom = rows.length > 48 && focus != null;
+  show("zoom", canZoom);
+  put("zoom", expanded ? T("Focus on gap", "聚焦缺口") : T("Show all", "查看全部"));
+  const zoom = canZoom && !expanded;
+  const n = zoom ? Math.min(29, rows.length) : rows.length;
+  const offset = zoom ? Math.min(rows.length - n, Math.max(0, focus - Math.floor(n / 2))) : 0;
+  const group = rows.slice(offset, offset + n);
+  const observed = group.map((r) => (r.close ? B.chartValue(B.scaleDown(r.close)) : null));
+  const scenarios = result?.paths && input.missing > 0;
+  const toPrice = (q) => B.chartValue(B.scaleDown(q));
+  const low = scenarios ? result.paths.calm.slice(offset, offset + n).map(toPrice) : [];
+  const high = scenarios ? result.paths.adverse.slice(offset, offset + n).map(toPrice) : [];
+  const dates = group.map((row) => row.date);
+  const axes = grid(surf, [observed, low, high], dates, {
+    short: true,
+    beforeGrid({ ctx, x, top, bottom }) {
+      ctx.fillStyle = "#fff1df";
+      const dx = Math.max(1, Math.min(74, (x(1) - x(0)) * 0.84));
+      observed.forEach((v, i) => {
+        if (v == null) ctx.fillRect(x(i) - dx / 2, top - 20, dx, bottom - top + 44);
+      });
+    },
+  });
+  const { ctx } = axes;
+  if (scenarios) {
+    const include = (i) => !observed[i - 1] || !observed[i];
+    seriesLine(axes, low, "#17668d", { include, width: 2.5, dash: [1, 5] });
+    seriesLine(axes, high, "#b44a1b", { include, width: 2.6, dash: [7, 6] });
+  }
+  seriesLine(axes, observed, "#0b6954", { width: n > 200 ? 1.5 : 3 });
+  observed.forEach((v, i) => {
+    const r = n < 16 ? 5 : n < 60 ? 3.5 : 2;
+    if (v !== null) {
+      if (n < 180 || !observed[i - 1] || !observed[i + 1])
+        mark(axes, i, v, "#086752", { r: r + 0.3 });
+      if (n <= 8 && axes.x(1) - axes.x(0) >= 55) pointLabel(axes, i, v, axisNumber(v), "#12584b");
+    } else if (scenarios && n < 160) {
+      mark(axes, i, low[i], "#1c6283", { hollow: true, r });
+      mark(axes, i, high[i], "#b44616", { hollow: true, r });
+      if (n < 12 && axes.x(1) - axes.x(0) > 34) {
+        const below = high[i] <= low[i];
+        pointLabel(axes, i, high[i], axisNumber(high[i]), "#96350f", below);
+      }
+    }
+  });
+  if (zoom) {
+    ctx.textAlign = "right";
+    ctx.fillStyle = "#485e58";
+    ctx.font = "11px system-ui, sans-serif";
+    ctx.fillText(offset + 1 + "–" + (offset + n) + " / " + rows.length, surf.w - 3, 9);
+  }
+}
+function drawHistory() {
+  if (!showHistory) return;
+  const surf = surface($("plot"));
+  if (!report || !surf) return;
+  const prices = series.map((r) => r.price),
+    dates = series.map((r) => r.date);
+  const ep = report.episode;
+  const axes = grid(surf, [prices], dates, {
+    beforeGrid({ ctx, x, top, bottom, right }) {
+      if (!ep) return;
+      const start = x(dates.indexOf(ep.peak)),
+        trough = x(dates.indexOf(ep.trough));
+      ctx.fillStyle = "#ffe6dc";
+      ctx.fillRect(start, top - 7, trough - start, bottom - top + 14);
+      ctx.fillStyle = "#e0efe2";
+      ctx.fillRect(
+        trough,
+        top - 7,
+        (ep.recovered ? x(dates.indexOf(ep.recovered)) : right) - trough,
+        bottom - top + 14,
+      );
+    },
+  });
+  seriesLine(axes, prices, "#096450", { width: 2.4 });
+  seriesLine(axes, report.averages, "#b44717", { width: 2 });
+  if (prices.length < 15) prices.forEach((value, i) => mark(axes, i, value, "#096450"));
+}
+
+let inspection = null;
+const trialPrices = {
+  holiday: ["78", "78.01", "104", "141.33", "141.34"],
+  middle: ["94", "95", "100", "105", "107"],
+  twins: ["80", "100", "120"],
+};
+function boundText(x) {
+  const q = B.scaleDown(x);
+  const reduced = B.fraction(q);
+  if (reduced.endsWith("/1") && reduced.length < 14) return reduced.slice(0, -2);
+  if ((q.n * 10000n) % q.d === 0n && B.chartValue(q) < 1e8)
+    return B.formatted(q, 4).replace(/\.?0+$/, "");
+  const v = B.chartValue(q);
+  return "≈" + (v >= 1e6 || v < 0.001 ? v.toExponential(5) : String(+v.toPrecision(7)));
+}
+function shortDecision(status) {
+  return {
+    observed: T("Confirms the drop", "确认达到"),
+    possible: T("Still uncertain", "仍不确定"),
+    "ruled-out": T("Rules it out", "可排除"),
+  }[status];
+}
+function testValue() {
+  const field = $("found"),
+    raw = field.value.trim();
+  for (const b of $("trials").children) b.setAttribute("aria-pressed", String(b.textContent === raw));
+  for (const li of $("bands").children) li.classList.remove("active");
+  field.removeAttribute("aria-invalid");
+  if (!inspection || !raw) {
+    put("decision", "");
+    return;
+  }
+  let part;
+  try {
+    part = B.probePart(inspection, raw);
+  } catch (e) {
+    if (!e.code) throw e;
+    $("decision").dataset.result = "invalid";
+    put("decision", errorText(e));
+    field.setAttribute("aria-invalid", "true");
+    return;
+  }
+  const status = part?.status ?? "inconsistent";
+  const goal = pc(result.target);
+  const messages = {
+    observed: T(
+      "This price would confirm a drop of at least " + goal + ".",
+      "若价格属实，就能确认回撤至少达到 " + goal + "。",
+    ),
+    possible: T(
+      "A " + goal + " drop would still be possible. Other gaps can change the answer.",
+      "仍然可能回撤 " + goal + "。其他缺口的价格会改变结论。",
+    ),
+    "ruled-out": T(
+      "This price would rule out a " + goal + " drop under the chosen limit.",
+      "在当前上限下，这个价格可以排除 " + goal + " 的回撤。",
+    ),
+    inconsistent: T(
+      "This price contradicts the daily limit or a known close.",
+      "这个价格与单日限制或已知价格冲突。",
+    ),
+  };
+  $("decision").dataset.result = status;
+  put("decision", messages[status]);
+  if (part) $("bands").children[inspection.parts.indexOf(part)]?.classList.add("active");
+}
+function renderInspection() {
+  inspection = null;
+  const enabled = !!input.missing && !!result?.bands;
+  show("lookup", !!input.missing);
+  show("needLimit", !enabled);
+  show("lookupBody", enabled);
+  show("saveBands", enabled);
+  $("saveBands").disabled = true;
+  $("bands").replaceChildren();
+  $("trials").replaceChildren();
+  put("decision", "");
+  if (!enabled) return;
+  const index = byDate.get($("lookupDay").value);
+  const position = missingIndices.indexOf(index);
+  $("backGap").disabled = position === 0;
+  $("forwardGap").disabled = position === missingIndices.length - 1;
+  const valid = position >= 0;
+  $("found").disabled = !valid;
+  $("lookupDay").setAttribute("aria-invalid", String(!valid));
+  put(
+    "bandTitle",
+    valid
+      ? T("If the close were in this range", "若找回的收盘价在这一范围内")
+      : T("Choose a missing session.", "请选择一个有缺口的交易日。"),
+  );
+  show("roundNote", valid);
+  if (!valid) return;
+  inspection = B.inspect(input, result, index);
+  for (const part of inspection.parts) {
+    const lo = boundText(part.from),
+      hi = boundText(part.to);
+    const line = document.createElement("li");
+    const range =
+      part.from.n * part.to.d === part.to.n * part.from.d
+        ? lo
+        : (part.includeFrom ? "[" : "(") + lo + ", " + hi + (part.includeTo ? "]" : ")");
+    line.append(cell("span", range), cell("strong", shortDecision(part.status)));
+    line.dataset.result = part.status;
+    $("bands").append(line);
+  }
+  $("saveBands").disabled = false;
+  const options = trialPrices[sourceKey] ?? [];
+  for (const value of options) {
+    const b = cell("button", value);
+    b.onclick = () => {
+      $("found").value = value;
+      testValue();
+    };
+    $("trials").append(b);
+  }
+  testValue();
+}
+function stepGap(dir) {
+  let index = missingIndices.indexOf(byDate.get($("lookupDay").value));
+  if (index < 0) index = dir < 0 ? missingIndices.length : -1;
+  $("lookupDay").value = input.rows[missingIndices[index + dir]].date;
+  $("found").value = "";
+  renderInspection();
+}
+$("lookupDay").oninput = () => {
+  $("found").value = "";
+  renderInspection();
+};
+$("backGap").onclick = () => stepGap(-1);
+$("forwardGap").onclick = () => stepGap(1);
+$("found").oninput = testValue;
+$("saveBands").onclick = () =>
+  download("close-ranges.json", B.inspectionReport(input, result, inspection), "exportNote");
+
+// Only the two view names and the language are read from the URL.
+// No user input goes into browser storage, the address bar or a request.
+function $(id) {
+  return document.getElementById(id);
+}
+const show = (id, yes) => {
+  $(id).hidden = !yes;
+};
+const put = (id, message) => {
+  $(id).textContent = message;
+};
+const number = (bp) => String(bp / 100);
+const pc = (bp) => number(bp) + "%";
+const labelCap = (bp) => "±" + B.fmtBps(bp);
+const cell = (tag, text) => {
+  const e = document.createElement(tag);
+  e.textContent = text;
+  return e;
+};
+const langNodes = [...document.querySelectorAll("[data-zh]")].map((e) => [e, e.textContent]);
+const ariaNodes = [...document.querySelectorAll("[data-label]")].map((e) => [
+  e,
+  e.getAttribute("aria-label"),
+]);
+let zh = false,
+  showHistory = false;
+function T(en, cn) {
+  return zh ? cn : en;
+}
+function errorText(e) {
+  return T(e.message, e.zh || "请检查日期、列名和数值。");
+}
+function translate() {
+  document.documentElement.lang = zh ? "zh-CN" : "en";
+  document.title =
+    "Close Price Lab · " +
+    (showHistory ? T("Price history", "历史统计") : T("Drawdown bounds", "回撤上下界"));
+  for (const [node, en] of langNodes) node.textContent = T(en, node.dataset.zh);
+  for (const [node, en] of ariaNodes) node.setAttribute("aria-label", T(en, node.dataset.label));
+  put("language", T("中文", "English"));
+  $("language").lang = zh ? "en" : "zh-CN";
+}
+function download(name, object, feedback) {
+  const url = URL.createObjectURL(
+    new Blob([JSON.stringify(object, null, 2) + "\n"], { type: "application/json" }),
+  );
+  const a = document.createElement("a");
+  a.download = name;
+  a.href = url;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 20000);
+  put(feedback, T("Requested download of ", "已请求下载 ") + name);
+}
+function rational(s) {
+  const [n, d] = s.split("/").map(BigInt);
+  return { n, d };
+}
+function priceText(q) {
+  if (!q) return "—";
+  const x = B.chartValue(B.scaleDown(q));
+  if (x < 0.0001 || x >= 1e8) return x.toExponential(4);
+  return B.formatted(B.scaleDown(q), x < 0.1 ? 6 : x < 1 ? 4 : 2);
+}
+function changeText({ n, d }) {
+  if (n === d) return "0.00%";
+  const positive = n > d;
+  const delta = { n: positive ? n - d : d - n, d };
+  const sign = positive ? "+" : "−";
+  if (delta.n > 100000n * d) {
+    const a = delta.n.toString(),
+      b = delta.d.toString();
+    const ratio = Number(a[0] + "." + a.slice(1, 14)) / Number(b[0] + "." + b.slice(1, 14));
+    const [fraction, e] = ratio.toExponential(4).split("e");
+    return sign + fraction + "e+" + (Number(e) + a.length - b.length + 2) + "%";
+  }
+  // The same threshold precision as the headline. Invert the inequality
+  // when reporting a negative return rather than a positive loss magnitude.
+  const text = B.pct(delta, result?.target ?? null);
+  if (text[0] === "<" || text[0] === ">") {
+    const relation = positive ? text[0] : text[0] === "<" ? ">" : "<";
+    return relation + sign + text.slice(1);
+  }
+  return sign + text;
+}
+function compareRatios(a, b) {
+  return a.n * b.d === a.d * b.n;
+}
+function pressed(id, on) {
+  $(id).setAttribute("aria-pressed", String(on));
+}
+function preferPair() {
+  const worst = result?.maximum;
+  if (worst?.peak != null) return [worst.peak, worst.trough];
+  const i = Math.max(0, (input.gaps[0]?.start || 1) - 1);
+  return [i, i + 1];
+}
+function pair(i, j) {
+  $("fromDay").value = input.rows[i].date;
+  $("toDay").value = input.rows[j].date;
+  renderPair();
+}
+function renderPair() {
+  $("useWorst").disabled = result?.maximum?.peak == null;
+  const i = byDate.get($("fromDay").value),
+    j = byDate.get($("toDay").value);
+  const msg = (s, w = "") => {
+    put("pairResult", s);
+    put("pairWhy", w);
+  };
+  $("pairResult").classList.add("invalid");
+  if (i === undefined || j === undefined || i >= j)
+    return msg(
+      T(
+        "Pick two expected sessions in chronological order.",
+        "请选择应有交易日内的两个日期，起始日须早于结束日。",
+      ),
+    );
+  const start = input.rows[i].close,
+    end = input.rows[j].close;
+  if (!result || result.issue)
+    return msg(T("Fix the assumptions to compare prices.", "请先修正假设条件。"));
+  $("pairResult").classList.remove("invalid");
+  if (!result.bands) {
+    if (!start || !end)
+      return msg(
+        T("No finite return range", "收益率无有限范围"),
+        T(
+          "A missing endpoint can be any positive price. Set a limit to bound the return.",
+          "有端点价格未知，可取任意正值。设置波动上限可缩小范围。",
+        ),
+      );
+    return msg(
+      changeText({ n: end.n * start.d, d: end.d * start.n }),
+      T("Both endpoints were observed.", "两个端点都有已知价格。"),
+    );
+  }
+  const data = B.holdingRange(input, result, i, j);
+  const lo = rational(data.minimumRatio),
+    hi = rational(data.maximumRatio);
+  const { low, high } = result.bands;
+  const naiveLow = { n: low[j].n * high[i].d, d: low[j].d * high[i].n };
+  const naiveHigh = { n: high[j].n * low[i].d, d: high[j].d * low[i].n };
+  let note = T(
+    "These are bounds for the selected holding period.",
+    "这是所选持有期内可达到的收益率界限。",
+  );
+  if (!compareRatios(naiveLow, lo) || !compareRatios(naiveHigh, hi)) {
+    const wrong = !compareRatios(naiveLow, lo) ? naiveLow : naiveHigh;
+    note = T(
+      "Combining the two independent price ranges would suggest " +
+        changeText(wrong) +
+        ". The intervening daily limit rules it out.",
+      "把两天的极端价直接拼在一起，会算出 " + changeText(wrong) + "。这条路径违反了单日限制。",
+    );
+  } else if (start && end) note = T("Both endpoints were observed.", "两个端点都有已知价格。");
+  const min = changeText(lo),
+    max = changeText(hi);
+  msg(compareRatios(lo, hi) ? min : min + "  →  " + max, note);
+}
+function renderFolds() {
+  const { folds: f, unexpected: u, skipOutside: o, rows } = input;
+  put("eligible", f.eligible + " / " + f.planned);
+  put(
+    "windowInfo",
+    T(
+      "A usable window needs a closing price on the target date and all " +
+        f.window +
+        " prior sessions.",
+      "目标日及之前 " + f.window + " 个交易日都有价格，窗口才可用。",
+    ),
+  );
+  const strip = $("strips");
+  strip.replaceChildren();
+  show("strips", f.planned > 0 && f.planned <= 72);
+  if (!strip.hidden) {
+    let previous = -1;
+    rows.forEach((r, index) => {
+      if (index >= f.window) {
+        const e = cell("span", "");
+        if (!r.close || previous >= index - f.window) e.className = "dim";
+        strip.append(e);
+      }
+      if (!r.close) previous = index;
+    });
+  }
+  $("folds").replaceChildren();
+  for (const [label, count] of [
+    [T("Missing target only", "仅目标日缺失"), f.targetOnly],
+    [T("Missing history only", "仅历史缺失"), f.historyOnly],
+    [T("Both missing", "两者均缺失"), f.both],
+  ]) {
+    const row = document.createElement("div");
+    row.append(cell("span", label), cell("b", count));
+    $("folds").append(row);
+  }
+  put(
+    "ignored",
+    u || o
+      ? T(
+          "Ignored " + u + " unexpected dates and " + o + " dates outside the interval.",
+          "已略过 " + u + " 个计划外日期及 " + o + " 个区间外日期。",
+        )
+      : "",
+  );
+}
+let page = 0;
+const pageSize = 8;
+function renderRows() {
+  const list = $("onlyGaps").checked ? missingIndices : allIndices;
+  page = Math.max(0, Math.min(page, Math.ceil(list.length / pageSize) - 1));
+  const start = page * pageSize,
+    end = Math.min(list.length, start + pageSize);
+  const body = $("entries");
+  body.replaceChildren();
+  const paths = result?.paths,
+    bands = result?.bands;
+  for (const i of list.slice(start, end)) {
+    const tr = document.createElement("tr"),
+      row = input.rows[i];
+    const cells = [
+      row.date,
+      priceText(row.close),
+      priceText(bands?.low[i]),
+      priceText(bands?.high[i]),
+      priceText(paths?.calm[i]),
+      priceText(paths?.adverse[i]),
+    ];
+    for (const [index, s] of cells.entries()) {
+      const td = cell("td", s);
+      td.dataset.title = $("rows").tHead.rows[0].cells[index].textContent;
+      tr.append(td);
+    }
+    body.append(tr);
+  }
+  $("previous").disabled = page === 0;
+  $("next").disabled = end >= list.length;
+  put("range", start + 1 + "–" + end + " / " + list.length);
+  show("pager", list.length > pageSize);
+  put(
+    "rowNote",
+    paths
+      ? T(
+          "Each interval is attainable for one date. Mixing extremes across dates can break the daily limit. Values are rounded.",
+          "每个日期的上下界分别可达。跨日期拼接时须重新检查单日限制。下表数值经四舍五入。",
+        )
+      : T(
+          "Choose a compatible daily limit to see the ranges and paths.",
+          "选择与已知价格相容的单日限制，就能查看价格区间与路径。",
+        ),
+  );
+}
+function describe() {
+  const { rows, missing } = input;
+  const date = (i) => rows[i].date;
+  if (!result)
+    return T("Check the two percentages to resume the calculation.", "请检查输入的两个百分比。");
+  if (result.issue) {
+    const { a, b } = result.issue;
+    return T(
+      "No path fits the move from " + date(a) + " to " + date(b) + ". Increase or remove the limit.",
+      date(a) + " 至 " + date(b) + " 的已知价格与上限矛盾。请提高上限或取消限制。",
+    );
+  }
+  if (result.open)
+    return T(
+      "With a gap and no daily limit the loss can get arbitrarily close to 100%. Prices must stay positive.",
+      "没有单日涨跌限制时，缺口可以隐藏任意接近 100% 的回撤。正价格使 100% 无法达到。",
+    );
+  const { peak, trough } = result.maximum;
+  if (!missing) {
+    if (peak === null)
+      return T(
+        "Every session is accounted for. No drawdown occurred.",
+        "所有交易日都有价格，样本内没有回撤。",
+      );
+    return T(
+      "The observed decline runs from " +
+        date(peak) +
+        " to " +
+        date(trough) +
+        ". All sessions are present.",
+      "每个交易日都有价格。已知最深回撤出现在 " + date(peak) + " 至 " + date(trough) + "。",
+    );
+  }
+  if (peak === null)
+    return T(
+      "Every path consistent with this limit is nondecreasing.",
+      "此限制下，所有可行路径均单调不减。",
+    );
+  const pair = date(peak) + " → " + date(trough);
+  return T(
+    "The largest drop runs from " +
+      pair +
+      ". The smallest equals the observed depth. Dashed and dotted lines are scenarios.",
+    "最深回撤出现在 " + pair + "。最浅回撤等于已知回撤。虚线和点线表示假设路径。",
+  );
+}
+function renderResult() {
+  const target = result?.target ?? null;
+  const value = pc(target || 0);
+  const states = {
+    invalid: T("Check your inputs", "请检查输入"),
+    possible: T("A " + value + " drawdown is possible", value + " 的回撤有可能发生"),
+    observed: T("A drop of at least " + value + " was observed", "已观察到至少 " + value + " 的回撤"),
+    "ruled-out": T("A " + value + " drawdown is ruled out", "可排除 " + value + " 的回撤"),
+    inconsistent: T("The limit conflicts with known prices", "假设上限与已知价格冲突"),
+  };
+  const status = result?.status || "invalid";
+  put("verdict", states[status]);
+  $("verdict").dataset.result = status;
+  put("measured", B.pct(input.observed.loss, target));
+  put(
+    "possible",
+    result?.open ? "< 100%" : result?.maximum ? B.pct(result.maximum.loss, target) : "—",
+  );
+  for (const id of ["measured", "possible"])
+    $(id).classList.toggle("long", $(id).textContent.length > 8);
+  put("observedCount", input.known.length + " / " + input.rows.length + T(" closes", " 个收盘价"));
+  put("narrative", describe());
+  for (const node of document.querySelectorAll(".key.calm,.key.adverse"))
+    node.hidden = !result?.paths || !input.missing;
+  document.querySelector(".key.missing").hidden = !input.missing;
+  renderPair();
+  renderRows();
+  renderInspection();
+  renderCutoffs();
+  drawGap();
+}
+
+let input,
+  result,
+  byDate,
+  missingIndices = [],
+  allIndices = [],
+  cutoffs = null,
+  worker = null,
+  limitTarget = null,
+  sourceKey = "",
+  mine = null,
+  expanded = false;
+const dataKeys = ["holiday", "restore", "twins", "middle", "mine"];
+const cases = {
+  holiday: [examples["missing-early-close.csv"], examples["plan.json"]],
+  restore: [examples["complete.csv"], examples["dates.csv"]],
+  twins: [examples["two-missing.csv"], examples["four-dates.csv"]],
+  middle: [examples["three-missing.csv"], examples["five-dates.csv"]],
+};
+function renderCutoffs() {
+  $("counts").disabled = !result || !cutoffs;
+  $("proof").disabled = !result?.paths || !cutoffs;
+  const fit = cutoffs?.fits,
+    first = cutoffs?.allows;
+  $("fit").disabled = fit == null;
+  put(
+    "fit",
+    !cutoffs
+      ? T("Checking…", "计算中…")
+      : fit == null
+        ? T("No fit up to 99%", "99% 内无解")
+        : T("Min. fit ", "最低相容值 ") + B.fmtBps(fit),
+  );
+  const below = first > 0 ? first - 1 : null;
+  show("first", first != null);
+  show("below", below !== null);
+  let note = "";
+  if (!cutoffs)
+    note = T("Calculating the first compatible daily limit…", "正在计算首次满足条件的上限…");
+  else if (fit === null)
+    note = T(
+      "Even a 99% limit conflicts with known prices. Check the price units and adjustments.",
+      "即使设置 99% 的上限也与已知价格冲突。请核对价格单位和复权口径。",
+    );
+  else if (first === null)
+    note = T(
+      "No compatible limit up to 99% allows a " + pc(limitTarget) + " drawdown.",
+      "99% 以内的所有相容上限都无法让回撤达到 " + pc(limitTarget) + "。",
+    );
+  else if (first === fit)
+    note = T(
+      "Even the tightest compatible limit allows a " + pc(limitTarget) + " drawdown.",
+      "在最严格的相容上限下，仍可达到 " + pc(limitTarget) + " 的回撤。",
+    );
+  else
+    note = T(
+      "The first limit that allows a " +
+        pc(limitTarget) +
+        " drop is " +
+        B.fmtBps(first) +
+        ". Compare either side.",
+      "单日上限达到 " +
+        B.fmtBps(first) +
+        "，才可能出现 " +
+        pc(limitTarget) +
+        " 的回撤。比较相邻两档。",
+    );
+  put("edge", note);
+  if (first != null) {
+    put("first", labelCap(first));
+    pressed("first", result?.cap === first);
+    if (below !== null) {
+      put("below", labelCap(below));
+      pressed("below", result?.cap === below);
+    }
+  }
+}
+let workerUrl;
+function stopWorker() {
+  if (worker) {
+    worker.terminate();
+    worker = null;
+  }
+  if (workerUrl) {
+    URL.revokeObjectURL(workerUrl);
+    workerUrl = null;
+  }
+}
+function ensureCutoffs(target) {
+  if (limitTarget === target && (cutoffs || worker)) return;
+  stopWorker();
+  cutoffs = null;
+  limitTarget = target;
+  if (input.rows.length < 400 || typeof Worker === "undefined") {
+    cutoffs = B.cutoffs(input, target);
+    return;
+  }
+  const script =
+    '"use strict";const B=(' +
+    String(createBounds) +
+    ")({});onmessage=e=>postMessage(B.cutoffs(e.data.input,e.data.target));";
+  try {
+    workerUrl = URL.createObjectURL(new Blob([script], { type: "text/javascript" }));
+    const pending = (worker = new Worker(workerUrl));
+    pending.onmessage = (e) => {
+      if (worker !== pending) return;
+      stopWorker();
+      cutoffs = e.data;
+      renderCutoffs();
+    };
+    pending.onerror = (e) => {
+      e.preventDefault();
+      if (worker !== pending) return;
+      stopWorker();
+      cutoffs = B.cutoffs(input, target);
+      renderCutoffs();
+    };
+    pending.postMessage({ input, target });
+  } catch {
+    stopWorker();
+    cutoffs = B.cutoffs(input, target);
+  }
+}
+function refresh() {
+  show("capError", false);
+  put("exportNote", "");
+  const off = $("uncapped").checked;
+  $("cap").disabled = off;
+  $("slider").disabled = off;
+  $("target").removeAttribute("aria-invalid");
+  $("cap").removeAttribute("aria-invalid");
+  let invalid = "target";
+  try {
+    const t = B.bps($("target").value);
+    ensureCutoffs(t);
+    invalid = "cap";
+    const c = off ? null : B.bps($("cap").value, true);
+    if (!off) $("slider").value = String(c);
+    $("slider").setAttribute("aria-valuetext", labelCap(Number($("slider").value)));
+    result = B.scenario(input, c, t);
+  } catch (e) {
+    if (!e.code) throw e;
+    if (invalid === "target") {
+      stopWorker();
+      limitTarget = null;
+      cutoffs = null;
+    }
+    $(invalid).setAttribute("aria-invalid", "true");
+    result = null;
+    put("capError", errorText(e));
+    show("capError", true);
+  }
+  show("threshold", limitTarget !== null);
+  renderResult();
+}
+function setLimit(c) {
+  if (c === null || c === undefined) return;
+  $("uncapped").checked = false;
+  $("cap").value = number(c);
+  refresh();
+}
+function intro() {
+  let heading, story;
+  if (sourceKey === "holiday") {
+    heading = T("What could one missing close hide?", "少一行价格，能藏住多大的回撤？");
+    story = T(
+      "Six closes rise from 100 to 110. The early close on Dec 24 is missing. Dec 25 was a holiday.",
+      "6 个收盘价从 100 一路涨到 110。12 月 24 日提前收市，数据缺失。25 日休市。",
+    );
+  } else if (sourceKey === "restore") {
+    heading = T("Same 10% gain. A 25% drawdown.", "同样上涨 10%，中途却回撤了 25%。");
+    story = T(
+      "Restore the fictional close of 78 on Dec 24. The fall from 104 is now visible in the data.",
+      "把 12 月 24 日的虚构收盘价 78 补回表中，就能看见从 104 跌下来的那一段。",
+    );
+  } else if (sourceKey === "middle") {
+    heading = T("What if Wednesday closed at 95?", "如果周三收在 95 呢？");
+    story = T(
+      "Monday and Friday both closed at 100. Try 94, 95 and 100 below. Each gives a different answer.",
+      "周一和周五的收盘价均为 100。试填周三的价格 94、95 和 100，会得到三种不同的判断。",
+    );
+  } else if (sourceKey === "twins") {
+    heading = T("Can both extremes happen together?", "两天的极端价能同时出现吗？");
+    story = T(
+      "The price starts and ends at 100. Compare the two missing dates below to see what one day's limit rules out.",
+      "期初和期末都为 100。对比下方两个缺失日，看单日上限如何约束跨日收益。",
+    );
+  } else {
+    heading = T("How much could this history hide?", "这段历史可能遗漏了多大的回撤？");
+    const { rows } = input;
+    story =
+      rows[0].date +
+      " → " +
+      rows.at(-1).date +
+      "  ·  " +
+      input.missing +
+      T(" missing sessions", " 个交易日缺失");
+  }
+  put("question", heading);
+  put("story", story);
+  show("mine", !!mine);
+  show("forget", !!mine);
+  put("importLabel", mine ? T("Edit data", "编辑数据") : T("Use my data", "导入数据"));
+  for (const id of dataKeys) pressed(id, id === sourceKey);
+}
+function loadCase(key) {
+  const next = key === "mine" ? mine.input : B.prepare(...cases[key]);
+  input = next;
+  sourceKey = key;
+  stopWorker();
+  limitTarget = null;
+  cutoffs = null;
+  expanded = false;
+  page = 0;
+  byDate = new Map(input.rows.map((r, i) => [r.date, i]));
+  allIndices = input.rows.map((r, i) => i);
+  missingIndices = allIndices.filter((i) => input.rows[i].close === null);
+  $("onlyGaps").disabled = !input.missing;
+  $("onlyGaps").checked = !!input.missing;
+  $("target").value = key === "middle" ? "6" : "25";
+  $("cap").value = key === "middle" ? "5" : key === "twins" ? "20" : "36";
+  $("uncapped").checked = key === "mine";
+  for (const node of [$("fromDay"), $("toDay")]) {
+    node.min = input.rows[0].date;
+    node.max = input.rows.at(-1).date;
+  }
+  $("fromDay").value = input.rows[0].date;
+  $("toDay").value = input.rows.at(-1).date;
+  $("lookupDay").min = input.rows[0].date;
+  $("lookupDay").max = input.rows.at(-1).date;
+  $("lookupDay").value = input.rows[key === "middle" ? 2 : missingIndices[0]]?.date ?? "";
+  $("found").value = key === "holiday" ? "78" : key === "middle" ? "95" : "";
+  intro();
+  renderFolds();
+  refresh();
+  pair(...(key === "twins" ? [1, 2] : preferPair()));
+}
+for (const id of dataKeys) $(id).onclick = () => loadCase(id);
+$("target").oninput = $("cap").oninput = $("uncapped").onchange = refresh;
+$("slider").oninput = () => setLimit(Number($("slider").value));
+$("fit").onclick = () => setLimit(cutoffs?.fits);
+$("below").onclick = () => setLimit(cutoffs?.allows - 1);
+$("first").onclick = () => setLimit(cutoffs?.allows);
+$("zoom").onclick = () => {
+  expanded = !expanded;
+  drawGap();
+};
+$("fromDay").oninput = $("toDay").oninput = renderPair;
+$("useWorst").onclick = () => pair(...preferPair());
+$("previous").onclick = () => {
+  page--;
+  renderRows();
+};
+$("next").onclick = () => {
+  page++;
+  renderRows();
+};
+$("onlyGaps").onchange = () => {
+  page = 0;
+  renderRows();
+};
+$("counts").onclick = () =>
+  download("close-summary.json", B.counts(input, result, cutoffs), "exportNote");
+$("proof").onclick = () =>
+  download("close-proof.json", B.proof(input, result, cutoffs), "exportNote");
+
+// A paste, a second selection or closing the dialog invalidates pending reads.
+const pendingReads = new Map();
+function cancelRead(id) {
+  pendingReads.delete(id);
+  $("apply").disabled = pendingReads.has("prices") || pendingReads.has("schedule");
+  $("analyze").disabled = pendingReads.has("source");
+}
+function suggestWindow() {
+  const text = $("schedule").value.trim(),
+    json = text.startsWith("{");
+  $("window").disabled = json;
+  if (json) {
+    let n = null;
+    try {
+      n = JSON.parse(text).window;
+    } catch {}
+    $("window").value = Number.isInteger(n) && n >= 2 && n <= 1000000 ? String(n) : "";
+  } else if (!$("window").value) $("window").value = "2";
+}
+function onEdit(id) {
+  cancelRead(id);
+  if (id === "source") invalidate();
+  else {
+    if (id === "schedule") suggestWindow();
+    put("inputError", "");
+  }
+}
+async function readInto(id, file) {
+  if (!file) return;
+  onEdit(id);
+  const key = Symbol(id);
+  pendingReads.set(id, key);
+  const classic = id === "source";
+  $(classic ? "analyze" : "apply").disabled = true;
+  $(id).value = "";
+  if (id === "schedule") suggestWindow();
+  const status = classic ? "status" : "inputError";
+  try {
+    if (file.size > B.MAX_BYTES) throw Error();
+    const text = new TextDecoder("utf-8", { fatal: true }).decode(await file.arrayBuffer());
+    if (pendingReads.get(id) !== key) return;
+    $(id).value = text;
+    onEdit(id);
+    if (classic) runHistory();
+  } catch {
+    if (pendingReads.get(id) !== key) return;
+    cancelRead(id);
+    put(status, T("Choose a UTF-8 file up to 5 MB.", "请选择不超过 5 MB 的 UTF-8 文件。"));
+  }
+}
+function fileControl(id, picker, button) {
+  if (button) $(button).onclick = () => $(picker).click();
+  $(picker).onchange = (e) => {
+    const f = e.target.files[0];
+    e.target.value = "";
+    readInto(id, f);
+  };
+  $(id).oninput = () => onEdit(id);
+  $(id).ondragover = (e) => {
+    e.preventDefault();
+    $(id).classList.add("dragging");
+  };
+  $(id).ondragleave = () => $(id).classList.remove("dragging");
+  $(id).ondrop = (e) => {
+    e.preventDefault();
+    $(id).classList.remove("dragging");
+    if (e.dataTransfer.files.length === 1) readInto(id, e.dataTransfer.files[0]);
+    else {
+      onEdit(id);
+      put(
+        id === "source" ? "status" : "inputError",
+        T("Drop one file at a time.", "请每次拖入一个文件。"),
+      );
+    }
+  };
+}
+fileControl("prices", "priceFile", "pickPrices");
+fileControl("schedule", "scheduleFile", "pickSchedule");
+fileControl("source", "file");
+function editData(prices = "", schedule = "", n = 2) {
+  $("prices").value = prices;
+  $("schedule").value = schedule;
+  $("window").value = String(n);
+  onEdit("prices");
+  onEdit("schedule");
+}
+$("openInputs").onclick = () => {
+  if (mine) editData(mine.prices, mine.schedule, mine.input.plan.window);
+  else editData();
+  $("inputs").showModal();
+  $("inputs").scrollTop = 0;
+};
+$("inputs").onclose = () => editData();
+$("cancel").onclick = () => $("inputs").close();
+$("example").onclick = () => editData(...cases.holiday);
+$("apply").onclick = () => {
+  const prices = $("prices").value,
+    schedule = $("schedule").value;
+  const n = schedule.trim().startsWith("{") ? undefined : Number($("window").value);
+  try {
+    const prepared = B.prepare(prices, schedule, n);
+    mine = { input: prepared, prices, schedule };
+  } catch (err) {
+    if (!err.code) throw err;
+    put("inputError", errorText(err));
+    return;
+  }
+  $("inputs").close();
+  loadCase("mine");
+};
+$("forget").onclick = () => {
+  mine = null;
+  editData();
+  if (sourceKey === "mine") loadCase("holiday");
+  else intro();
+  $("openInputs").focus();
+};
+let series = [],
+  report = null;
+function invalidate() {
+  report = null;
+  series = [];
+  $("stats").replaceChildren();
+  put("note", "");
+  $("save").disabled = true;
+  drawHistory();
+  put("status", "");
+  $("status").classList.remove("error");
+}
+function renderHistory() {
+  if (!report) return;
+  const r = report,
+    ep = r.episode;
+  const add = (name, value) => {
+    const tr = document.createElement("tr");
+    tr.append(cell("td", name), cell("td", value));
+    $("stats").append(tr);
+  };
+  $("stats").replaceChildren();
+  for (const [en, cn, key] of [
+    ["Period return", "累计收益", "totalReturn"],
+    ["Maximum drawdown", "最大回撤", "maxDrawdown"],
+    ["10th percentile", "第 10 百分位", "p10"],
+    ["Median holding return", "持有期收益中位数", "median"],
+    ["90th percentile", "第 90 百分位", "p90"],
+    ["Positive windows", "正收益窗口占比", "positiveShare"],
+  ])
+    add(T(en, cn), (100 * r[key]).toFixed(2) + "%");
+  if (ep) {
+    add(
+      T("Peak → trough", "峰值 → 谷底"),
+      ep.peak + " → " + ep.trough + " (" + ep.declineSessions + T(" steps)", " 步)"),
+    );
+    add(
+      T("Back to peak", "收复前高"),
+      ep.recovered
+        ? ep.recovered + " (+" + ep.recoverySessions + T(" steps)", " 步)")
+        : T("Not observed", "样本内未收复"),
+    );
+  }
+  put(
+    "note",
+    (ep
+      ? T(
+          "Rose marks the fall. Green runs from the trough to recovery or the last close. ",
+          "浅红色标记下跌。绿色从谷底延伸至收复前高或样本末尾。",
+        )
+      : T("No drawdown in this sample. ", "样本内没有回撤。")) +
+      T(
+        r.windows + " overlapping windows. The orange line begins at row 20.",
+        "共 " + r.windows + " 个重叠窗口。橙色均线自第 20 行开始。",
+      ),
+  );
+  put("status", r.rows + T(" rows · ", " 行 · ") + r.first + " → " + r.last);
+  $("save").disabled = false;
+  drawHistory();
+}
+function runHistory() {
+  invalidate();
+  try {
+    series = priceSeries($("source").value);
+    report = analyze(series, Number($("horizon").value));
+  } catch (e) {
+    $("status").classList.add("error");
+    put(
+      "status",
+      T(e.message, "请检查有效日期、正价格、列名和持有期。持有期须为 1–252，且小于总行数。"),
+    );
+    return;
+  }
+  renderHistory();
 }
 function sample() {
-  const lines=["Date,Close"]; const d=new Date("2025-01-06T12:00:00Z");
-  while(lines.length<=42) { if(d.getUTCDay()%6!==0) { const i=lines.length; lines.push(d.toISOString().slice(0,10)+","+(100+i*.28+Math.sin(i*.33)*4+Math.cos(i*.7)*.8).toFixed(2)); } d.setUTCDate(d.getUTCDate()+1); }
-  $("source").value=lines.join("\n"); $("horizon").value="5"; run();
+  const lines = ["Date,Close"];
+  const d = new Date("2025-01-06T12:00:00Z");
+  while (lines.length <= 42) {
+    if (d.getUTCDay() % 6 !== 0) {
+      const i = lines.length;
+      lines.push(
+        d.toISOString().slice(0, 10) +
+          "," +
+          (100 + i * 0.28 + Math.sin(i * 0.33) * 4 + Math.cos(i * 0.7) * 0.8).toFixed(2),
+      );
+    }
+    d.setUTCDate(d.getUTCDate() + 1);
+  }
+  cancelRead("source");
+  $("source").value = lines.join("\n");
+  $("horizon").value = "5";
+  runHistory();
 }
-$("file").onchange=async e=>{const f=e.target.files[0]; e.target.value=""; if(f)try{if (f.size>5000000) throw Error("Choose a CSV under 5 MB.");$("source").value=new TextDecoder("utf-8",{fatal:true}).decode(await f.arrayBuffer());run();}catch(err){invalidate();statusMessage(err.message,true);}};
-$("source").oninput=$("horizon").oninput=invalidate; $("analyze").onclick=run; $("sample").onclick=sample;
-$("save").onclick=()=>downloadText("price-report.json",JSON.stringify(report,null,2),"application/json");
-window.addEventListener("resize",chart); sample();
+$("horizon").oninput = () => {
+  cancelRead("source");
+  invalidate();
+};
+$("analyze").onclick = runHistory;
+$("sample").onclick = sample;
+$("save").onclick = () => download("price-report.json", report, "status");
+function navigate() {
+  const parts = location.hash.slice(1).toLowerCase().split("-");
+  zh = parts.includes("zh");
+  showHistory = parts.includes("history");
+  translate();
+  show("gapView", !showHistory);
+  show("historyView", showHistory);
+  pressed("history", showHistory);
+  pressed("gaps", !showHistory);
+  const direct = parts.includes("wednesday")
+    ? "middle"
+    : parts.includes("pair")
+      ? "twins"
+      : parts.includes("reveal")
+        ? "restore"
+        : null;
+  if (!input) {
+    loadCase(direct || "holiday");
+    sample();
+  } else if (direct && sourceKey !== direct) {
+    loadCase(direct);
+    renderHistory();
+  } else {
+    intro();
+    renderFolds();
+    refresh();
+    renderHistory();
+  }
+}
+function route(history, cn) {
+  location.hash = (history ? "history" : "gaps") + (cn ? "-zh" : "");
+}
+$("gaps").onclick = () => route(false, zh);
+$("history").onclick = () => route(true, zh);
+$("language").onclick = () => route(showHistory, !zh);
+window.addEventListener("hashchange", navigate);
+window.addEventListener("resize", () => {
+  if (showHistory) drawHistory();
+  else drawGap();
+});
+if (typeof ResizeObserver !== "undefined") {
+  const redraw = new ResizeObserver(() => {
+    if (showHistory) drawHistory();
+    else drawGap();
+  });
+  redraw.observe($("chart"));
+  redraw.observe($("plot"));
+}
+navigate();
+
+})();
 </script>
 </body>
 </html>

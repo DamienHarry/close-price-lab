@@ -1,0 +1,29 @@
+{
+  "schema": "close-price-lab/inspection-v1",
+  "date": "2026-12-24",
+  "capBps": 3600,
+  "targetBps": 2500,
+  "parts": [
+    {
+      "from": "1325/17",
+      "to": "78/1",
+      "includeFrom": true,
+      "includeTo": true,
+      "status": "observed"
+    },
+    {
+      "from": "78/1",
+      "to": "424/3",
+      "includeFrom": false,
+      "includeTo": false,
+      "status": "ruled-out"
+    },
+    {
+      "from": "424/3",
+      "to": "3536/25",
+      "includeFrom": true,
+      "includeTo": true,
+      "status": "observed"
+    }
+  ]
+}

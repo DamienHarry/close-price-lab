@@ -1,0 +1,27 @@
+{
+  "schema": "close-price-lab/bounds-v1",
+  "expected": 7,
+  "measured": 6,
+  "missing": 1,
+  "gaps": 1,
+  "longest": 1,
+  "unexpected": 0,
+  "outside": 0,
+  "folds": {
+    "window": 2,
+    "planned": 5,
+    "eligible": 2,
+    "targetOnly": 1,
+    "historyOnly": 2,
+    "both": 0
+  },
+  "capBps": 3600,
+  "targetBps": 2500,
+  "status": "possible",
+  "observedLoss": "0/1",
+  "minimumLoss": "0/1",
+  "maximumLoss": "443/1768",
+  "unattainedSupremum": null,
+  "firstFeasibleBps": 200,
+  "firstTargetBps": 3590
+}
